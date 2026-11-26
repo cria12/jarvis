@@ -1,5 +1,6 @@
 """core/acoes_pc.py: comandos, ficheiros e criar com o Claude (dublê do CLI)."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -179,7 +180,8 @@ def test_testes_falham_e_o_claude_corrige(casa):
     assert any(c.startswith("Testes corridos pelo JARVIS: 1 passed") and "1 ronda" in c
                for c in r["checklist"])
     assert "1 scripts .sh tornados executáveis" in r["checklist"]
-    assert (casa / "Projetos/calc/scripts/run.sh").stat().st_mode & 0o111
+    if os.name != "nt":                          # no Windows não há bit de execução
+        assert (casa / "Projetos/calc/scripts/run.sh").stat().st_mode & 0o111
 
 
 def test_dependencia_em_falta_nao_vira_correcao(casa):

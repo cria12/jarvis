@@ -74,8 +74,8 @@ def _registar(linha: str) -> None:
 def bonito(p: Path) -> str:
     """~/Projetos/x em vez de /home/<utilizador>/Projetos/x."""
     try:
-        rel = str(Path(p).resolve().relative_to(CASA.resolve()))
-        return "~" if rel == "." else "~/" + rel
+        rel = Path(p).resolve().relative_to(CASA.resolve()).as_posix()
+        return "~" if rel == "." else "~/" + rel     # sempre "/", também no Windows
     except ValueError:
         return str(p)
 
@@ -129,6 +129,18 @@ def motivo_perigoso(comando: str) -> Optional[str]:
     return None
 
 
+def _shell(comando: str) -> List[str]:
+    """bash no Linux/macOS. No Windows: o bash do Git, se houver; o de
+    System32 é o do WSL (sem Linux instalado devolve sempre 1), por isso não
+    conta. Sem Git Bash, o PowerShell."""
+    if os.name != "nt":
+        return ["bash", "-c", comando]
+    for c in (shutil.which("bash"), r"C:\Program Files\Git\bin\bash.exe"):
+        if c and "system32" not in c.lower() and Path(c).exists():
+            return [c, "-c", comando]
+    return ["powershell", "-NoProfile", "-NonInteractive", "-Command", comando]
+
+
 def correr_comando(comando: str, cwd: Optional[str] = None,
                    timeout_s: float = PRAZO_COMANDO_S) -> dict:
     if not isinstance(comando, str) or not comando.strip():
@@ -146,7 +158,7 @@ def correr_comando(comando: str, cwd: Optional[str] = None,
     _registar(f"run_command em {bonito(pasta)}: {comando[:500]}")
     t0 = time.perf_counter()
     try:
-        r = subprocess.run(["bash", "-c", comando], cwd=str(pasta), capture_output=True,
+        r = subprocess.run(_shell(comando), cwd=str(pasta), capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=prazo,
                            stdin=subprocess.DEVNULL, start_new_session=True)
     except subprocess.TimeoutExpired as exc:
