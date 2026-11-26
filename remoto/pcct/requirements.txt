@@ -1,0 +1,7 @@
+# Servidor do controlo remoto (remoto/pcct/server.py). O teclado e o rato
+# vão por ctypes (libX11 + libXtst do sistema): sem pyautogui nem pynput.
+websockets>=13
+mss>=9
+pillow>=10
+numpy>=1.26
+simplejpeg>=1.7      # libjpeg-turbo direto do BGRX (sem ele, o Pillow faz o mesmo mais devagar)

@@ -1,0 +1,28 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# PESSOAL — nunca vai para o git:
+#   config.yaml   a sua configuração (o modelo é config.exemplo.yaml)
+#   .env          variáveis e SEGREDOS (o modelo é .env.exemplo)
+#   data/         bases de dados, modelos, logs, tokens, credenciais
+config.yaml
+.env
+data/*
+!data/documents/
+data/documents/*
+!data/documents/.gitkeep
+
+# Contactos exportados, executáveis soltos
+*.vcf
+*.exe
+*.dll
+
+# Ferramentas locais
+.claude/
+.vscode/
+.idea/
+.DS_Store

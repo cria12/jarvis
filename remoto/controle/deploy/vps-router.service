@@ -1,0 +1,22 @@
+# /etc/systemd/system/vps-router.service  (na VPS)
+[Unit]
+Description=controle.example.com - roteador WhatsApp VPS<->PC
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jarvis
+WorkingDirectory=/opt/jarvis-controle
+EnvironmentFile=/etc/jarvis-controle.env
+ExecStart=/opt/jarvis-controle/.venv/bin/uvicorn vps_router:app --host 127.0.0.1 --port 8780 --proxy-headers --ws-ping-interval 20 --ws-ping-timeout 20
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/jarvis-controle/modelos
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

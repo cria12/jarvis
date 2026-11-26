@@ -1,0 +1,9 @@
+# vps_router.py (controle.example.com)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27
+redis>=5
+# Transcrição de recurso no CPU da VPS (dispensável com STT_API_URL):
+faster-whisper==1.2.1
+av>=12
+numpy

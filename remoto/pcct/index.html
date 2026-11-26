@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PC · controlo remoto</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+:root{
+  --bg:#07090d; --glass:rgba(22,27,36,.62); --glass2:rgba(34,41,54,.72);
+  --line:rgba(255,255,255,.09); --txt:#e8edf5; --dim:#8a94a6;
+  --acc:#5eead4; --acc2:#38bdf8; --bad:#f87171; --ok:#4ade80;
+  --r:16px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+  overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--line);border-radius:var(--r)}
+
+/* ---------- ligação */
+#login{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:30;
+  background:radial-gradient(1200px 600px at 20% -10%,rgba(56,189,248,.18),transparent 60%),
+             radial-gradient(900px 500px at 110% 110%,rgba(94,234,212,.14),transparent 60%),var(--bg)}
+#login .card{width:min(420px,100%);padding:26px 22px}
+#login h1{margin:0 0 4px;font-size:22px;letter-spacing:.2px}
+#login p{margin:0 0 18px;color:var(--dim);font-size:13.5px}
+label{display:block;font-size:12px;color:var(--dim);margin:12px 0 6px;letter-spacing:.3px;text-transform:uppercase}
+input[type=text],input[type=password],input[type=url],select{width:100%;padding:12px 13px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--txt);font:inherit;outline:none;
+  user-select:text;-webkit-user-select:text}
+input:focus,select:focus{border-color:rgba(94,234,212,.5)}
+.row{display:flex;gap:10px;align-items:center}
+.check{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--dim);font-size:13.5px}
+.primary{margin-top:18px;width:100%;padding:13px;border-radius:12px;font-weight:600;color:#04221d;
+  background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.msg{min-height:20px;margin-top:12px;font-size:13.5px;color:var(--bad)}
+
+/* ---------- ecrã */
+#stage{position:fixed;inset:0;background:#000}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cursor{position:absolute;left:0;top:0;width:22px;height:22px;pointer-events:none;z-index:5;
+  transform:translate(-2px,-2px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.8));display:none}
+#cursor.drag path{fill:var(--acc)}
+
+/* ---------- barras */
+#top{position:fixed;left:8px;right:8px;top:calc(6px + var(--safe-t));z-index:10;display:flex;gap:6px;
+  align-items:center;padding:6px;overflow-x:auto;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+.k{flex:0 0 auto;min-width:42px;height:36px;padding:0 10px;border-radius:10px;background:var(--glass2);
+  border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
+.k:active,.k.on{background:rgba(94,234,212,.22);border-color:rgba(94,234,212,.55);color:#dffcf6}
+.sep{flex:0 0 1px;height:24px;background:var(--line)}
+#dock{position:fixed;right:10px;bottom:calc(12px + var(--safe-b));z-index:10;display:flex;flex-direction:column;
+  gap:8px;padding:8px}
+.fab{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:20px;
+  background:var(--glass2);border:1px solid var(--line)}
+.fab.on{background:rgba(94,234,212,.25);border-color:rgba(94,234,212,.6)}
+.fab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dock.min .fab:not(#bMenu){display:none}
+#stat{position:fixed;left:10px;bottom:calc(12px + var(--safe-b));z-index:10;padding:6px 10px;font:12px ui-monospace,monospace;
+  color:var(--dim);border-radius:10px;pointer-events:none}
+#stat b{color:var(--ok);font-weight:600}
+#stat.bad b{color:var(--bad)}
+#toast{position:fixed;left:50%;top:calc(58px + var(--safe-t));transform:translateX(-50%);z-index:20;padding:8px 14px;
+  font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+
+/* ---------- definições */
+#sheet,#acts{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:18px 18px calc(18px + var(--safe-b));
+  border-radius:20px 20px 0 0;transform:translateY(105%);transition:transform .25s ease}
+#sheet.open,#acts.open{transform:none}
+#sheet h2,#acts h2{margin:0 0 6px;font-size:16px}
+#acts{max-height:82vh;overflow-y:auto;touch-action:pan-y}
+#acts h3{margin:16px 0 8px;font-size:12px;color:var(--dim);letter-spacing:.3px;text-transform:uppercase;font-weight:600}
+.acts-row{display:flex;gap:8px;flex-wrap:wrap}
+.acts-row .k{flex:1 1 0;height:44px;font-size:14px;padding:0 6px}
+textarea{width:100%;min-height:84px;max-height:30vh;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(0,0,0,.35);color:var(--txt);font:14px/1.4 inherit;resize:vertical;outline:none;
+  user-select:text;-webkit-user-select:text;touch-action:auto}
+textarea:focus{border-color:rgba(94,234,212,.5)}
+.out{margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.28);font-size:14px;white-space:pre-wrap;
+  user-select:text;-webkit-user-select:text;max-height:28vh;overflow:auto}
+.vol{min-width:64px;text-align:center;align-self:center;color:var(--dim);font:13px ui-monospace,monospace}
+#sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.val{float:right;color:var(--txt);text-transform:none}
+
+#kb{position:fixed;left:-1000px;top:0;width:10px;height:10px;opacity:0;font-size:16px}
+.hint{color:var(--dim);font-size:12.5px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card glass">
+    <h1>Controlo remoto do PC</h1>
+    <p>Liga ao <code>server.py</code> do PC Linux (pelo Cloudflare Tunnel ou na rede de casa).</p>
+    <label for="url">Endereço do servidor</label>
+    <input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="wss://pcct.example.com/ws">
+    <label for="tok">Token / PIN</label>
+    <input id="tok" type="password" autocomplete="current-password" spellcheck="false" placeholder="o de data/pcct_token.txt">
+    <div class="check"><input id="lembrar" type="checkbox"><label for="lembrar" style="margin:0;text-transform:none;font-size:13.5px">Lembrar o token neste telemóvel</label></div>
+    <button class="primary" id="ligar">Ligar</button>
+    <div class="msg" id="msg"></div>
+    <div class="hint">1 dedo: mover · toque: clique · segurar: clique direito · 2 dedos: scroll · toque duplo e arrastar: arrastar janelas</div>
+  </div>
+</div>
+
+<div id="stage" hidden>
+  <canvas id="cv"></canvas>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l15 11-6.5 1 3.8 7.6-2.6 1.3-3.8-7.6L3 20z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
+</div>
+
+<div id="top" class="glass" hidden>
+  <button class="k" data-mod="ctrl">Ctrl</button>
+  <button class="k" data-mod="alt">Alt</button>
+  <button class="k" data-mod="shift">⇧</button>
+  <span class="sep"></span>
+  <button class="k" data-combo="ctrl,c">Ctrl+C</button>
+  <button class="k" data-combo="ctrl,v">Ctrl+V</button>
+  <button class="k" data-combo="ctrl,z">Ctrl+Z</button>
+  <button class="k" data-key="Super">Super</button>
+  <button class="k" data-combo="alt,Tab">Alt+Tab</button>
+  <button class="k" data-key="Escape">Esc</button>
+  <button class="k" data-key="Tab">Tab</button>
+  <button class="k" data-key="ArrowLeft">←</button>
+  <button class="k" data-key="ArrowUp">↑</button>
+  <button class="k" data-key="ArrowDown">↓</button>
+  <button class="k" data-key="ArrowRight">→</button>
+  <span class="sep"></span>
+  <button class="k" data-key="Enter">Enter</button>
+  <button class="k" data-key="Backspace">⌫</button>
+  <button class="k" data-key="Delete">Del</button>
+  <button class="k" data-combo="ctrl,a">Ctrl+A</button>
+  <button class="k" data-combo="ctrl,s">Ctrl+S</button>
+  <button class="k" data-combo="alt,F4">Alt+F4</button>
+</div>
+
+<div id="dock" class="glass" hidden>
+  <button class="fab" id="bMenu" title="Esconder/mostrar">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button class="fab" id="bKb" title="Teclado">
+    <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+  <button class="fab" id="bRight" title="Clique direito">
+    <svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M12 10h6" /><path d="M12.5 3.5h3a2.5 2.5 0 0 1 2.5 2.5v4h-5.5z" fill="currentColor" stroke="none"/></svg></button>
+  <button class="fab" id="bDrag" title="Segurar botão esquerdo (arrastar)">
+    <svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15.5a1.6 1.6 0 0 1 2.6-1.8L8 16"/></svg></button>
+  <button class="fab" id="bMode" title="Trackpad / toque direto">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg></button>
+  <button class="fab" id="bZoom" title="Lupa">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"/></svg></button>
+  <button class="fab" id="bFull" title="Ecrã inteiro">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="fab" id="bMore" title="Ações: média, área de transferência, JARVIS">
+    <svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg></button>
+  <button class="fab" id="bSet" title="Definições">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+
+<div id="stat" class="glass" hidden><b>●</b> <span id="statTxt">—</span></div>
+<div id="toast" class="glass"></div>
+
+<div id="sheet" class="glass">
+  <h2>Definições</h2>
+  <div class="grid">
+    <div><label>Monitor</label><select id="sMon"></select></div>
+    <div><label>Largura máx.</label><select id="sW">
+      <option>854</option><option>1024</option><option>1280</option><option>1600</option><option selected>1920</option><option>2560</option></select></div>
+    <div><label>Qualidade <span class="val" id="vQ">60</span></label><input id="sQ" type="range" min="25" max="90" value="60"></div>
+    <div><label>FPS máx. <span class="val" id="vF">120</span></label><input id="sF" type="range" min="5" max="120" step="5" value="120"></div>
+    <div style="grid-column:1/3" class="check"><input id="sAuto" type="checkbox"><label for="sAuto" style="margin:0;text-transform:none;font-size:13.5px">Qualidade automática (baixa sozinha numa rede lenta) <span id="vAuto" style="color:var(--dim)"></span></label></div>
+    <div style="grid-column:1/3"><label>Sensibilidade do trackpad <span class="val" id="vS">1.6</span></label><input id="sS" type="range" min="0.6" max="4" step="0.1" value="1.6"></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="k" id="sClose" style="flex:1">Fechar</button>
+    <button class="k" id="sOut" style="flex:1;color:var(--bad)">Desligar</button>
+  </div>
+</div>
+
+<div id="acts" class="glass">
+  <h2>Ações</h2>
+  <h3>Música e volume</h3>
+  <div class="acts-row">
+    <button class="k" data-media="anterior">◂◂ Anterior</button>
+    <button class="k" data-media="alternar">Tocar / Pausa</button>
+    <button class="k" data-media="seguinte">Seguinte ▸▸</button>
+  </div>
+  <div class="acts-row" style="margin-top:8px">
+    <button class="k" data-media="vol_down">Vol −</button>
+    <button class="k" data-media="mute">Mudo</button>
+    <button class="k" data-media="vol_up">Vol +</button>
+    <span class="vol" id="aVol">—</span>
+  </div>
+  <h3>Área de transferência</h3>
+  <div class="acts-row">
+    <button class="k" id="aClipGet">Copiar do PC</button>
+    <button class="k" id="aPasteOpen">Escrever texto no PC</button>
+  </div>
+  <div id="aClipBox" hidden><div class="out" id="aClipOut"></div>
+    <div class="acts-row" style="margin-top:8px"><button class="k" id="aClipCopy">Copiar para o telemóvel</button></div></div>
+  <div id="aPasteBox" hidden>
+    <textarea id="aPasteTxt" placeholder="Cole ou escreva aqui; vai ser escrito no PC onde estiver o cursor"></textarea>
+    <div class="acts-row" style="margin-top:8px">
+      <button class="k" id="aPasteSend">Escrever</button>
+      <button class="k" id="aPasteSendEnter">Escrever + Enter</button>
+    </div></div>
+  <h3>JARVIS</h3>
+  <div class="row"><input id="aJq" type="text" placeholder="Pergunte ou peça ao JARVIS do PC" enterkeyhint="send" style="flex:1">
+    <button class="k" id="aJsend" style="height:44px">Enviar</button></div>
+  <div class="out" id="aJout" hidden></div>
+  <h3>Clicar num elemento</h3>
+  <div class="row"><input id="aCuQ" type="text" placeholder="Ex.: Enviar, Guardar, Pesquisar" enterkeyhint="go" style="flex:1">
+    <button class="k" id="aCuGo" style="height:44px">Clicar</button></div>
+  <div class="out" id="aCuOut" hidden></div>
+  <h3>Comando no PC</h3>
+  <div class="row"><input id="aCmdQ" type="text" placeholder="Ex.: ls ~/Projetos, git status" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;font-family:ui-monospace,monospace">
+    <button class="k" id="aCmdGo" style="height:44px">Correr</button></div>
+  <div class="out" id="aCmdOut" hidden style="font-family:ui-monospace,monospace;font-size:12.5px;max-height:240px;overflow:auto"></div>
+  <h3>Criar com o Claude</h3>
+  <textarea id="aCriaQ" placeholder="Descreva o projeto ou o ficheiro. Ex.: API em FastAPI para gerir tarefas, com testes"></textarea>
+  <div class="row" style="margin-top:8px"><input id="aCriaNome" type="text" placeholder="Nome (opcional)" style="flex:1">
+    <button class="k" id="aCriaGo" style="height:44px">Criar projeto</button></div>
+  <div class="out" id="aCriaOut" hidden></div>
+  <h3>PC</h3>
+  <div class="acts-row">
+    <button class="k" id="aShot">Captura (Print)</button>
+    <button class="k" id="aLock" style="color:var(--bad)">Bloquear ecrã</button>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="k" id="aClose" style="flex:1">Fechar</button></div>
+</div>
+
+<input id="kb" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter">
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LS = window.localStorage;
+const cv = $("cv"), ctx = cv.getContext("2d", {alpha: false, desynchronized: true});
+const curEl = $("cursor");
+
+// Definições guardadas pela versão antiga (30 fps, 1280 px): passam aos novos padrões uma vez.
+if (!LS.getItem("pcct.v2")) {
+  if (!LS.getItem("pcct.f") || +LS.getItem("pcct.f") === 30) LS.setItem("pcct.f", "120");
+  if (!LS.getItem("pcct.w") || +LS.getItem("pcct.w") === 1280) LS.setItem("pcct.w", "1920");
+  LS.setItem("pcct.v2", "1");
+}
+const st = {
+  ws: null, authFail: false, wantOpen: false, retry: 0,
+  frameW: 0, frameH: 0, temImg: false, cadeia: Promise.resolve(), raf: 0,
+  cur: {x: .5, y: .5},           // cursor remoto, fração do monitor
+  mode: LS.getItem("pcct.mode") || "pad",     // "pad" | "direct"
+  zoom: 1, dragLock: false, mods: {ctrl: false, alt: false, shift: false},
+  sens: parseFloat(LS.getItem("pcct.sens") || "1.6"),
+  frames: 0, bytes: 0, rtt: 0, lastStat: performance.now(),
+  monitors: [], monitor: 1, kbOpen: false,
+  auto: LS.getItem("pcct.auto") !== "0", nextId: 1, pend: {},
+};
+
+// ---------- ligação
+function defaultUrl() {
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  }
+  return "";
+}
+function initLogin() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  $("url").value = h.get("ws") || LS.getItem("pcct.url") || defaultUrl();
+  $("tok").value = h.get("t") || LS.getItem("pcct.tok") || "";
+  $("lembrar").checked = !!LS.getItem("pcct.tok");
+  if (h.get("t")) history.replaceState(null, "", location.pathname);   // o token não fica no endereço
+  $("ligar").onclick = () => {
+    const url = $("url").value.trim(), tok = $("tok").value.trim();
+    if (!/^wss?:\/\//.test(url)) { $("msg").textContent = "O endereço começa por wss:// (ou ws:// na rede de casa)."; return; }
+    if (!tok) { $("msg").textContent = "Falta o token."; return; }
+    LS.setItem("pcct.url", url);
+    if ($("lembrar").checked) LS.setItem("pcct.tok", tok); else LS.removeItem("pcct.tok");
+    st.url = url; st.tok = tok; st.wantOpen = true; st.retry = 0; st.authFail = false;
+    connect();
+  };
+  $("tok").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ligar").click(); });
+}
+
+// ---------- imagens: remendos JPEG por cima da imagem anterior
+// "PC" | versão | flags (1 = ecrã novo) | largura u16 | altura u16 | n u16,
+// depois n × (x, y, w, h u16 | bytes u32 | JPEG). Descodificam em paralelo,
+// desenham-se pela ordem em que chegaram, e o ecrã atualiza ao ritmo dele.
+const fb = document.createElement("canvas"), fbx = fb.getContext("2d", {alpha: false});
+function receber(ws, buf) {
+  const ack = () => { if (ws.readyState === 1) ws.send('{"type":"ack"}'); };
+  const dv = new DataView(buf);
+  if (buf.byteLength < 10 || dv.getUint8(0) !== 80 || dv.getUint8(1) !== 67) { ack(); return; }
+  const flags = dv.getUint8(3), fw = dv.getUint16(4, true), fh = dv.getUint16(6, true), n = dv.getUint16(8, true);
+  const ps = [];
+  for (let i = 0, o = 10; i < n; i++) {
+    const x = dv.getUint16(o, true), y = dv.getUint16(o + 2, true), len = dv.getUint32(o + 8, true);
+    o += 12;
+    const blob = new Blob([new Uint8Array(buf, o, len)], {type: "image/jpeg"});
+    ps.push(createImageBitmap(blob).then((b) => ({x, y, b})));
+    o += len;
+  }
+  const todas = Promise.all(ps);
+  st.cadeia = st.cadeia.then(() => todas).then((lista) => {
+    if (fb.width !== fw || fb.height !== fh) {
+      // Mudar o tamanho apaga o canvas: guarda a imagem antiga esticada, para
+      // nunca ficar preto se chegarem só remendos (o servidor manda o ecrã
+      // inteiro nestes casos, isto é só a rede de segurança).
+      let velho = null;
+      if (st.temImg && fb.width && fb.height && !(flags & 1)) {
+        velho = document.createElement("canvas"); velho.width = fb.width; velho.height = fb.height;
+        velho.getContext("2d").drawImage(fb, 0, 0);
+      }
+      fb.width = fw; fb.height = fh;
+      if (velho) fbx.drawImage(velho, 0, 0, fw, fh);
+      st.frameW = fw; st.frameH = fh;
+    }
+    for (const p of lista) { fbx.drawImage(p.b, p.x, p.y); if (p.b.close) p.b.close(); }
+    if (flags & 1 || !st.temImg) { st.frameW = fw; st.frameH = fh; st.temImg = true; }
+    pedirDesenho();
+  }).catch(() => {}).then(ack);
+}
+function pedirDesenho() {
+  if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; draw(); });
+}
+
+function connect() {
+  $("msg").style.color = "var(--dim)"; $("msg").textContent = "A ligar…";
+  let ws;
+  try { ws = new WebSocket(st.url); } catch (e) { $("msg").style.color = ""; $("msg").textContent = "Endereço inválido."; return; }
+  ws.binaryType = "arraybuffer";
+  st.ws = ws;
+  ws.onopen = () => {
+    ws.send(JSON.stringify({type: "auth", token: st.tok,
+      maxWidth: +LS.getItem("pcct.w") || 1920,
+      quality: +LS.getItem("pcct.q") || 60, fps: +LS.getItem("pcct.f") || 120, auto: st.auto}));
+  };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === "string") return onJson(JSON.parse(ev.data));
+    st.frames++; st.bytes += ev.data.byteLength;
+    receber(ws, ev.data);
+  };
+  ws.onclose = (ev) => {
+    if (st.ws !== ws) return;
+    st.ws = null;
+    if (ev.code === 4401 || ev.code === 4429) {
+      st.authFail = true; st.wantOpen = false; showLogin(ev.code === 4401 ? "Token errado." : "Demasiadas tentativas: espera 10 min.");
+      return;
+    }
+    if (!st.wantOpen) return;
+    const wait = Math.min(10000, 500 * Math.pow(2, st.retry++));
+    setStat(false, "sem ligação · nova tentativa em " + Math.round(wait / 1000) + " s");
+    if ($("stage").hidden) $("msg").textContent = "Não liguei. Nova tentativa em " + Math.round(wait / 1000) + " s…";
+    setTimeout(() => { if (st.wantOpen && !st.ws) connect(); }, wait);
+  };
+}
+
+function onJson(m) {
+  if (m.type === "hello") {
+    st.retry = 0; st.monitors = m.monitors || []; st.monitor = m.monitor;
+    fillMonitors(); showStage();
+    $("sW").value = String(m.maxWidth); $("sQ").value = m.quality; $("vQ").textContent = m.quality;
+    $("sF").value = m.fps; $("vF").textContent = m.fps;
+    if (typeof m.auto === "boolean") { st.auto = m.auto; $("sAuto").checked = m.auto; }
+    // A ligação caiu a meio de um "Criar com o Claude": retoma o acompanhamento.
+    if (typeof criaJob !== "undefined" && criaJob) send({type: "computer_use", cmd: {action: "job_status", job: criaJob}});
+  } else if (m.type === "auto") {
+    $("vAuto").textContent = `· agora ${m.quality} / ${m.maxWidth}px`;
+  } else if (m.type === "media") {
+    if (m.volume != null) $("aVol").textContent = (m.mudo ? "mudo " : "") + m.volume + "%";
+  } else if (m.type === "clip") {
+    $("aClipBox").hidden = false;
+    $("aClipOut").textContent = m.ok ? (m.text || "(vazia)") : "Não consegui ler a área de transferência do PC.";
+    st.clip = m.text || "";
+  } else if (m.type === "jarvis") {
+    $("aJout").hidden = false; $("aJout").textContent = m.text; $("aJsend").disabled = false;
+  } else if (m.type === "lock") {
+    toast("Ecrã do PC bloqueado");
+  } else if (m.type === "cursor") {
+    if (!touchActive || st.mode === "direct") { st.cur.x = m.x; st.cur.y = m.y; }
+    if (st.zoom > 1) draw(); else placeCursor();
+  } else if (m.type === "computer_use" && m.resultado && ["run_command"].includes(m.resultado.action)) {
+    const r = m.resultado; $("aCmdGo").disabled = false; $("aCmdOut").hidden = false;
+    $("aCmdOut").textContent = r.erro && r.codigo === undefined ? "✘ " + r.erro
+      : (r.saida || "") + (r.stderr ? "\n" + r.stderr : "") + `\n[${r.local || ""} · código ${r.codigo}${r.erro ? " · " + r.erro : ""}]`;
+  } else if (m.type === "computer_use" && m.resultado && ["create_project", "job_status"].includes(m.resultado.action)) {
+    const r = m.resultado; mostrarCria(r);
+    if (r.job && r.estado === "a trabalhar") criaJob = r.job;
+    clearTimeout(criaT);
+    if (criaJob && r.estado === "a trabalhar") {
+      criaT = setTimeout(() => send({type: "computer_use", cmd: {action: "job_status", job: criaJob}}), 5000);
+    } else { criaJob = null; $("aCriaGo").disabled = false; if (r.ok) $("aCriaQ").value = ""; }
+  } else if (m.type === "computer_use") {
+    const r = m.resultado || {}; $("aCuGo").disabled = false; $("aCuOut").hidden = false;
+    const e = r.encontrado || {};
+    $("aCuOut").textContent = r.ok
+      ? `Cliquei em \u201c${e.texto || "?"}\u201d (${e.fonte || "?"}${r.tentativas > 1 ? ", " + r.tentativas + " tentativas" : ""}) em ${r.ms} ms`
+      : (r.erro || "Falhou.");
+    if (r.ok) $("aCuQ").value = "";
+  } else if (m.type === "pong") {
+    st.rtt = performance.now() - m.t;
+  } else if (m.type === "erro") {
+    toast(m.erro);
+    if (m.para === "computer_use") { $("aCuGo").disabled = false; $("aCuOut").hidden = false; $("aCuOut").textContent = m.erro; }
+    if (m.para === "jarvis") { $("aJout").hidden = false; $("aJout").textContent = m.erro; $("aJsend").disabled = false; }
+  }
+}
+
+function send(o) { if (st.ws && st.ws.readyState === 1) st.ws.send(JSON.stringify(o)); }
+
+function showLogin(err) {
+  $("login").hidden = false; ["stage", "top", "dock", "stat"].forEach((i) => $(i).hidden = true);
+  $("msg").style.color = ""; $("msg").textContent = err || "";
+}
+function showStage() {
+  $("login").hidden = true; ["stage", "dock", "stat"].forEach((i) => $(i).hidden = false);
+  $("top").hidden = !st.kbOpen;      // as teclas (Ctrl, Alt, Ctrl+C…) só aparecem com o teclado aberto
+  resize(); updateButtons();
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+}
+
+// ---------- desenho
+let view = {x: 0, y: 0, w: 1, h: 1};    // parte do frame visível (frações)
+let box = {x: 0, y: 0, w: 0, h: 0};     // onde ela fica no canvas (px CSS)
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  draw();
+}
+function computeView() {
+  const z = st.zoom;
+  const w = 1 / z, h = 1 / z;
+  let x = st.cur.x - w / 2, y = st.cur.y - h / 2;
+  x = Math.max(0, Math.min(1 - w, x)); y = Math.max(0, Math.min(1 - h, y));
+  view = {x, y, w, h};
+  const fw = (st.frameW || 16) * w, fh = (st.frameH || 9) * h;
+  const s = Math.min(innerWidth / fw, innerHeight / fh);
+  box = {w: fw * s, h: fh * s, x: (innerWidth - fw * s) / 2, y: (innerHeight - fh * s) / 2};
+}
+function draw() {
+  computeView();
+  const dpr = devicePixelRatio || 1;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (st.temImg) {
+    ctx.imageSmoothingEnabled = st.zoom === 1;
+    ctx.drawImage(fb, view.x * st.frameW, view.y * st.frameH, view.w * st.frameW, view.h * st.frameH,
+      box.x * dpr, box.y * dpr, box.w * dpr, box.h * dpr);
+  }
+  placeCursor();
+}
+function placeCursor() {
+  if (!st.temImg) { curEl.style.display = "none"; return; }
+  const px = box.x + (st.cur.x - view.x) / view.w * box.w;
+  const py = box.y + (st.cur.y - view.y) / view.h * box.h;
+  curEl.style.display = "block";
+  curEl.style.transform = `translate(${px - 2}px,${py - 2}px)`;
+  curEl.classList.toggle("drag", st.dragLock || dragging);
+}
+function toFrac(cx, cy) {
+  return {x: Math.max(0, Math.min(1, view.x + (cx - box.x) / box.w * view.w)),
+          y: Math.max(0, Math.min(1, view.y + (cy - box.y) / box.h * view.h))};
+}
+addEventListener("resize", resize);
+
+// ---------- rato por toque
+let touchActive = false, dragging = false;
+let g = null;              // gesto atual
+let lastTap = 0, lastTapPos = null;
+let moveQueued = false;
+function queueMove() {
+  if (moveQueued) return; moveQueued = true;
+  requestAnimationFrame(() => { moveQueued = false; send({type: "mousemove", x: +st.cur.x.toFixed(5), y: +st.cur.y.toFixed(5)}); });
+}
+const TAP_MS = 230, TAP_PX = 9, HOLD_MS = 520, DTAP_MS = 300;
+
+function pts(e) { return Array.from(e.touches).map((t) => ({x: t.clientX, y: t.clientY})); }
+function center(p) { return {x: p.reduce((a, b) => a + b.x, 0) / p.length, y: p.reduce((a, b) => a + b.y, 0) / p.length}; }
+
+cv.addEventListener("touchstart", (e) => {
+  e.preventDefault(); touchActive = true;
+  const p = pts(e), now = performance.now();
+  if (p.length === 1) {
+    const isDouble = now - lastTap < DTAP_MS && lastTapPos && Math.hypot(p[0].x - lastTapPos.x, p[0].y - lastTapPos.y) < 40;
+    g = {n: 1, t0: now, start: p[0], last: p[0], moved: false, held: false, dbl: isDouble};
+    if (st.mode === "direct") { const f = toFrac(p[0].x, p[0].y); st.cur.x = f.x; st.cur.y = f.y; placeCursor(); }
+    if (isDouble) {         // toque duplo e segurar: arrastar
+      clearTimeout(pendingClick); pendingClick = null;
+      dragging = true; send({type: "mousedown", button: "left", x: st.cur.x, y: st.cur.y}); placeCursor();
+      if (navigator.vibrate) navigator.vibrate(12);
+    } else {
+      g.timer = setTimeout(() => {
+        if (g && !g.moved && g.n === 1 && !dragging) {
+          g.held = true; if (navigator.vibrate) navigator.vibrate(25);
+          send({type: "click", button: "right", x: st.cur.x, y: st.cur.y});
+        }
+      }, HOLD_MS);
+    }
+  } else if (p.length === 2) {
+    if (g && g.timer) clearTimeout(g.timer);
+    g = {n: 2, t0: g && g.n === 1 && !g.moved ? g.t0 : now, last: center(p), moved: false, dist: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)};
+  }
+}, {passive: false});
+
+cv.addEventListener("touchmove", (e) => {
+  e.preventDefault(); if (!g) return;
+  const p = pts(e);
+  if (g.n === 1 && p.length === 1) {
+    const dx = p[0].x - g.last.x, dy = p[0].y - g.last.y;
+    if (!g.moved && Math.hypot(p[0].x - g.start.x, p[0].y - g.start.y) > TAP_PX) { g.moved = true; clearTimeout(g.timer); }
+    g.last = p[0];
+    if (!g.moved) return;
+    if (st.mode === "direct") {
+      const f = toFrac(p[0].x, p[0].y); st.cur.x = f.x; st.cur.y = f.y;
+    } else {
+      // Aceleração leve: movimentos rápidos andam mais, lentos dão precisão ao pixel.
+      const v = Math.hypot(dx, dy), acc = st.sens * (v > 12 ? 1.6 : v > 5 ? 1.15 : 0.75);
+      st.cur.x = Math.max(0, Math.min(1, st.cur.x + dx * acc / box.w * view.w));
+      st.cur.y = Math.max(0, Math.min(1, st.cur.y + dy * acc / box.h * view.h));
+    }
+    if (st.zoom > 1) draw(); else placeCursor();
+    queueMove();
+  } else if (g.n === 2 && p.length === 2) {
+    const c = center(p), dy = c.y - g.last.y, dx = c.x - g.last.x;
+    if (Math.abs(dy) + Math.abs(dx) > 1) { g.moved = true; send({type: "scroll", deltaY: -dy * 2.2, deltaX: -dx * 2.2}); }
+    g.last = c;
+  }
+}, {passive: false});
+
+let pendingClick = null;
+cv.addEventListener("touchend", (e) => {
+  e.preventDefault();
+  if (e.touches.length) return;      // ainda há dedos
+  touchActive = false;
+  if (!g) return;
+  const dt = performance.now() - g.t0;
+  clearTimeout(g.timer);
+  if (dragging) {
+    // O 1.º toque já clicou; este baixo+cima é o 2.º clique (duplo clique),
+    // ou, se o dedo andou, o arrastar de uma janela.
+    dragging = false; send({type: "mouseup", button: "left"}); placeCursor();
+  } else if (g.n === 1 && !g.moved && !g.held && dt < HOLD_MS) {
+    lastTap = performance.now(); lastTapPos = g.start;
+    const pos = {x: st.cur.x, y: st.cur.y};
+    if (st.dragLock) { send({type: "mouseup", button: "left", x: pos.x, y: pos.y}); st.dragLock = false; updateButtons(); }
+    else send({type: "click", button: "left", x: pos.x, y: pos.y});
+  } else if (g.n === 2 && !g.moved && dt < 300) {
+    send({type: "click", button: "right", x: st.cur.x, y: st.cur.y});
+  }
+  g = null;
+}, {passive: false});
+
+// Rato/trackpad de verdade (tablet com rato, PC a testar a página).
+cv.addEventListener("mousemove", (e) => { if (e.buttons || st.mode === "direct") { const f = toFrac(e.clientX, e.clientY); st.cur = f; placeCursor(); queueMove(); } });
+cv.addEventListener("mousedown", (e) => { const f = toFrac(e.clientX, e.clientY); st.cur = f; send({type: "mousedown", button: e.button === 2 ? "right" : "left", x: f.x, y: f.y}); });
+cv.addEventListener("mouseup", (e) => send({type: "mouseup", button: e.button === 2 ? "right" : "left"}));
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+cv.addEventListener("wheel", (e) => { e.preventDefault(); send({type: "scroll", deltaY: e.deltaY, deltaX: e.deltaX}); }, {passive: false});
+
+// ---------- teclado
+const kb = $("kb");
+const SENT = "  ";            // sentinela: um ⌫ com o campo "vazio" ainda se vê
+let typed = "";               // o que já foi enviado desde o último reset
+function kbReset() { kb.value = SENT; typed = ""; try { kb.setSelectionRange(SENT.length, SENT.length); } catch (e) {} }
+function modsActive() { return st.mods.ctrl || st.mods.alt; }
+function sendKey(key) {
+  const m = st.mods;
+  if (m.ctrl || m.alt || m.shift) {
+    send({type: "keydown", key, ctrl: m.ctrl, alt: m.alt, shift: m.shift && key.length !== 1});
+    clearMods();
+  } else send({type: "keydown", key});
+}
+function sendText(t) {
+  if (!t) return;
+  if (modsActive()) { for (const ch of t) sendKey(ch); return; }
+  if (st.mods.shift) { t = t.toUpperCase(); clearMods(); }
+  send({type: "text", text: t});
+}
+function clearMods() { st.mods = {ctrl: false, alt: false, shift: false}; updateButtons(); }
+kb.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;    // Android: chega pelo "input"
+  const named = ["Backspace", "Enter", "Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", "Home", "End", "PageUp", "PageDown"];
+  if (named.includes(e.key) || /^F\d{1,2}$/.test(e.key)) {
+    e.preventDefault();
+    if (e.key === "Enter" && typed) kbReset();
+    sendKey(e.key);
+  } else if ((e.ctrlKey || e.altKey || e.metaKey) && e.key.length === 1) {
+    e.preventDefault(); send({type: "keydown", key: e.key, ctrl: e.ctrlKey, alt: e.altKey, super: e.metaKey});
+  }
+});
+// Diferença entre o campo e o que já foi enviado: funciona com teclados que
+// "compõem" a palavra (Gboard), com acentos (á, ç, ã), com ditado e com o
+// corretor a trocar a palavra inteira.
+kb.addEventListener("input", () => {
+  let v = kb.value;
+  if (!v.startsWith(SENT)) {            // apagaram a sentinela: um ⌫ a mais
+    const extra = SENT.length - commonPrefix(SENT, v);
+    for (let i = 0; i < Math.max(1, extra) + typed.length; i++) sendKey("Backspace");
+    const rest = v.replace(/^\s*/, ""); if (rest) sendText(rest);
+    kbReset(); return;
+  }
+  v = v.slice(SENT.length);
+  const keep = commonPrefix(typed, v);
+  for (let i = 0; i < typed.length - keep; i++) sendKey("Backspace");
+  const add = v.slice(keep);
+  if (add) {
+    const parts = add.split("\n");
+    parts.forEach((p, i) => { if (p) sendText(p); if (i < parts.length - 1) sendKey("Enter"); });
+  }
+  typed = v;
+  if (typed.length > 60 && !composing) kbReset();
+});
+let composing = false;
+kb.addEventListener("compositionstart", () => composing = true);
+kb.addEventListener("compositionend", () => { composing = false; });
+kb.addEventListener("blur", () => { st.kbOpen = false; updateButtons(); });
+function commonPrefix(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
+function openKb() { kbReset(); kb.focus({preventScroll: true}); st.kbOpen = true; updateButtons(); }
+
+// ---------- barras
+document.querySelectorAll("#top .k").forEach((b) => {
+  b.addEventListener("touchstart", (e) => e.preventDefault(), {passive: false});
+  b.addEventListener("mousedown", (e) => e.preventDefault());   // não tira o foco ao teclado
+  const act = () => {
+    if (navigator.vibrate) navigator.vibrate(8);
+    if (b.dataset.mod) { st.mods[b.dataset.mod] = !st.mods[b.dataset.mod]; updateButtons(); return; }
+    if (b.dataset.combo) { send({type: "combo", keys: b.dataset.combo.split(",")}); clearMods(); return; }
+    if (b.dataset.key) sendKey(b.dataset.key);
+  };
+  b.addEventListener("touchend", (e) => { e.preventDefault(); act(); }, {passive: false});
+  b.addEventListener("click", act);
+});
+function tapBtn(id, fn) {
+  const b = $(id);
+  b.addEventListener("touchend", (e) => { e.preventDefault(); fn(); }, {passive: false});
+  b.addEventListener("click", fn);
+}
+tapBtn("bMenu", () => { $("dock").classList.toggle("min"); });
+tapBtn("bKb", () => { if (st.kbOpen) { kb.blur(); } else openKb(); });
+tapBtn("bRight", () => send({type: "click", button: "right", x: st.cur.x, y: st.cur.y}));
+tapBtn("bDrag", () => {
+  st.dragLock = !st.dragLock;
+  send({type: st.dragLock ? "mousedown" : "mouseup", button: "left", x: st.cur.x, y: st.cur.y});
+  toast(st.dragLock ? "Botão esquerdo seguro: move e toca para largar" : "Largado");
+  updateButtons();
+});
+tapBtn("bMode", () => {
+  st.mode = st.mode === "pad" ? "direct" : "pad"; LS.setItem("pcct.mode", st.mode);
+  toast(st.mode === "pad" ? "Trackpad: o dedo empurra o cursor" : "Toque direto: o cursor vai ao dedo"); updateButtons();
+});
+tapBtn("bZoom", () => { st.zoom = st.zoom === 1 ? 2 : st.zoom === 2 ? 3 : 1; toast("Lupa " + st.zoom + "×"); updateButtons(); draw(); });
+tapBtn("bFull", () => {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else {
+    const el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      const r = req.call(el, {navigationUI: "hide"});
+      if (r && r.then) r.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} }).catch(() => {});
+    }
+    else toast("No iPhone: Partilhar → Adicionar ao ecrã principal");
+  }
+});
+tapBtn("bSet", () => { $("acts").classList.remove("open"); $("sheet").classList.add("open"); });
+tapBtn("bMore", () => { $("sheet").classList.remove("open"); $("acts").classList.toggle("open"); if (kb === document.activeElement) kb.blur(); });
+tapBtn("aClose", () => $("acts").classList.remove("open"));
+document.querySelectorAll("#acts [data-media]").forEach((b) => {
+  b.addEventListener("click", () => { if (navigator.vibrate) navigator.vibrate(8); send({type: "media", action: b.dataset.media}); });
+});
+$("aClipGet").onclick = () => { $("aPasteBox").hidden = true; $("aClipOut").textContent = "A ler…"; $("aClipBox").hidden = false; send({type: "clip_get"}); };
+$("aClipCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(st.clip || ""); toast("Copiado para o telemóvel"); }
+  catch (e) {     // sem permissão: seleciona o texto para o "copiar" do sistema
+    const r = document.createRange(); r.selectNodeContents($("aClipOut"));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Texto selecionado: use Copiar");
+  }
+};
+$("aPasteOpen").onclick = async () => {
+  $("aClipBox").hidden = true; $("aPasteBox").hidden = false;
+  if (!$("aPasteTxt").value && navigator.clipboard && navigator.clipboard.readText) {
+    try { $("aPasteTxt").value = await navigator.clipboard.readText(); } catch (e) {}
+  }
+  $("aPasteTxt").focus();
+};
+function pasteSend(enter) {
+  const t = $("aPasteTxt").value; if (!t) return;
+  send({type: "text", text: t.slice(0, 2000)}); if (enter) sendKey("Enter");
+  $("aPasteTxt").value = ""; $("acts").classList.remove("open"); toast("Escrito no PC");
+}
+$("aPasteSend").onclick = () => pasteSend(false);
+$("aPasteSendEnter").onclick = () => pasteSend(true);
+function askJarvis() {
+  const q = $("aJq").value.trim(); if (!q) return;
+  $("aJout").hidden = false; $("aJout").textContent = "O JARVIS está a pensar…"; $("aJsend").disabled = true;
+  send({type: "jarvis", text: q}); $("aJq").value = "";
+}
+$("aJsend").onclick = askJarvis;
+$("aJq").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); askJarvis(); } });
+// Computer Use: o PC procura o texto no ecrã (acessibilidade/OCR), clica e confirma.
+function cuClick() {
+  const q = $("aCuQ").value.trim(); if (!q) return;
+  $("aCuOut").hidden = false; $("aCuOut").textContent = "A procurar \u201c" + q + "\u201d no ecrã…"; $("aCuGo").disabled = true;
+  send({type: "computer_use", cmd: {action: "click_element", target_description: q, verify_success: true}});
+}
+$("aCuGo").onclick = cuClick;
+// Comando: a saída do terminal volta tal e qual (cortada a 8000 caracteres).
+function cmdRun() {
+  const q = $("aCmdQ").value.trim(); if (!q) return;
+  $("aCmdOut").hidden = false; $("aCmdOut").textContent = "$ " + q + "\n…"; $("aCmdGo").disabled = true;
+  send({type: "computer_use", cmd: {action: "run_command", command: q}});
+}
+$("aCmdGo").onclick = cmdRun;
+$("aCmdQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); cmdRun(); } });
+// Criar: o Claude Code faz o projeto no PC; aqui chega só ONDE ficou e a checklist.
+let criaJob = null, criaT = null;
+function mostrarCria(r) {
+  const linhas = [];
+  if (r.local) linhas.push("📁 " + r.local);
+  (r.checklist || []).forEach((c) => linhas.push("✔ " + c));
+  if (r.estado === "a trabalhar") linhas.push("⏳ O Claude está a trabalhar" + (r.minutos != null ? " (" + r.minutos + " min)" : "") + "…");
+  if (r.erro) linhas.push("✘ " + r.erro);
+  $("aCriaOut").hidden = false; $("aCriaOut").textContent = linhas.join("\n");
+}
+function criar() {
+  const q = $("aCriaQ").value.trim(); if (q.length < 8) { toast("Descreva o que quer criar"); return; }
+  $("aCriaGo").disabled = true; mostrarCria({estado: "a trabalhar"});
+  send({type: "computer_use", cmd: {action: "create_project", description: q, name: $("aCriaNome").value.trim(), wait: false}});
+}
+$("aCriaGo").onclick = criar;
+$("aCuQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); cuClick(); } });
+$("aShot").onclick = () => { send({type: "keydown", key: "PrintScreen"}); toast("Print enviado"); };
+$("aLock").onclick = () => { if (confirm("Bloquear o ecrã do PC?")) send({type: "lock"}); };
+tapBtn("sClose", () => $("sheet").classList.remove("open"));
+tapBtn("sOut", () => { st.wantOpen = false; $("sheet").classList.remove("open"); if (st.ws) st.ws.close(); showLogin(""); });
+
+function updateButtons() {
+  document.querySelectorAll("#top [data-mod]").forEach((b) => b.classList.toggle("on", st.mods[b.dataset.mod]));
+  $("bDrag").classList.toggle("on", st.dragLock);
+  $("bKb").classList.toggle("on", st.kbOpen);
+  if (!$("stage").hidden) $("top").hidden = !st.kbOpen;
+  $("bZoom").classList.toggle("on", st.zoom > 1);
+  $("bMode").classList.toggle("on", st.mode === "direct");
+  placeCursor();
+}
+
+// ---------- definições
+function fillMonitors() {
+  const s = $("sMon"); s.innerHTML = "";
+  st.monitors.forEach((m) => {
+    const o = document.createElement("option"); o.value = m.i;
+    o.textContent = m.i === 0 ? `Todos (${m.w}×${m.h})` : `Monitor ${m.i} (${m.w}×${m.h})`;
+    s.appendChild(o);
+  });
+  s.value = String(st.monitor);
+}
+function pushSettings() {
+  const o = {type: "settings", monitor: +$("sMon").value, maxWidth: +$("sW").value, quality: +$("sQ").value, fps: +$("sF").value, auto: st.auto};
+  LS.setItem("pcct.w", o.maxWidth); LS.setItem("pcct.q", o.quality); LS.setItem("pcct.f", o.fps);
+  send(o);
+}
+$("sMon").onchange = $("sW").onchange = pushSettings;
+$("sAuto").checked = st.auto;
+$("sAuto").onchange = () => { st.auto = $("sAuto").checked; LS.setItem("pcct.auto", st.auto ? "1" : "0"); if (!st.auto) $("vAuto").textContent = ""; pushSettings(); };
+$("sQ").oninput = () => $("vQ").textContent = $("sQ").value; $("sQ").onchange = pushSettings;
+$("sF").oninput = () => $("vF").textContent = $("sF").value; $("sF").onchange = pushSettings;
+$("sS").value = st.sens; $("vS").textContent = st.sens;
+$("sS").oninput = () => { st.sens = +$("sS").value; $("vS").textContent = st.sens; LS.setItem("pcct.sens", st.sens); };
+
+// ---------- estado
+function setStat(ok, txt) { $("stat").classList.toggle("bad", !ok); $("statTxt").textContent = txt; }
+setInterval(() => {
+  if (!st.ws || st.ws.readyState !== 1) return;
+  send({type: "ping", t: performance.now()});
+  const now = performance.now(), dt = (now - st.lastStat) / 1000;
+  setStat(true, `${Math.round(st.frames / dt)} fps · ${Math.round(st.bytes * 8 / 1024 / dt)} kbps · ${Math.round(st.rtt)} ms`);
+  st.frames = 0; st.bytes = 0; st.lastStat = now;
+}, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && st.wantOpen && !st.ws) connect();
+  if (!document.hidden && navigator.wakeLock && !$("stage").hidden) navigator.wakeLock.request("screen").catch(() => {});
+});
+let toastT;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1800); }
+
+initLogin();
+</script>
+</body>
+</html>

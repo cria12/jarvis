@@ -1,0 +1,34 @@
+# JARVIS em MODO SERVIDOR (VPS, contentor). Tudo menos áudio e placa gráfica:
+# numa VPS não há microfone, alto-falante nem GPU, e o celular manda TEXTO.
+# Sem pysilero, sounddevice e nvidia-*. O faster-whisper (CPU) e o piper voltaram
+# a 09/10 só para as notas de voz do WhatsApp (adapters/voz_servidor.py): um
+# áudio é um ficheiro, não precisa de placa de som; os modelos só carregam
+# quando chega o primeiro áudio.
+# Mesmas versões do requirements.txt — o servidor tem de ser o MESMO JARVIS.
+lancedb==0.38.0
+pyarrow==18.1.0
+fastembed==0.8.0
+ollama==0.6.2
+pymupdf==1.28.2
+python-docx==1.2.0
+openpyxl==3.1.5
+python-pptx==1.0.2
+striprtf==0.0.33
+lxml==6.1.3
+watchdog==6.0.0
+ddgs==9.16.0
+tiktoken==0.14.0
+typer==0.27.2
+rich==15.0.0
+fastapi==0.141.1
+uvicorn==0.52.4
+websockets==16.1.1
+pydantic==2.13.5
+pyyaml==6.0.3
+psutil==7.2.2
+numpy
+faster-whisper==1.2.1
+piper-tts==1.7.0
+# Fuso Europe/Lisbon para o bom dia (zoneinfo): a imagem slim pode não
+# trazer /usr/share/zoneinfo, e sem ele o "8h" seria UTC.
+tzdata==2026.1

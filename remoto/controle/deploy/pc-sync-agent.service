@@ -1,0 +1,15 @@
+# ~/.config/systemd/user/pc-sync-agent.service  (PC com systemd; este LFS usa iniciar-agente.sh)
+[Unit]
+Description=JARVIS pc_sync_agent (WhatsApp VPS<->PC)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Downloads/JARVIS
+EnvironmentFile=-%h/.config/jarvis/controle.env
+ExecStart=%h/Downloads/JARVIS/.venv/bin/python -W ignore remoto/controle/pc_sync_agent.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

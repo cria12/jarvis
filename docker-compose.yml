@@ -1,0 +1,48 @@
+# JARVIS + Ollama na VPS. No Easypanel: serviço do tipo "Compose", colando
+# este ficheiro (ou apontando para o repositório). Ver docs/VPS.md.
+services:
+  jarvis:
+    build: .
+    restart: always
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      # Modelo que cabe no CPU da VPS. Troque conforme o plano (docs/VPS.md).
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:1.7b}
+      - JARVIS_AUDIO=0
+      # Endereço que a página do iPhone mostra ao Atalho (sem isto: este).
+      - JARVIS_URL_PUBLICO=${JARVIS_URL_PUBLICO:-https://jarvis.example.com}
+      - JARVIS_MENSAGENS=0
+      - JARVIS_NUM_CTX=4096
+      - JARVIS_DOCUMENTOS=0
+      - JARVIS_FERRAMENTAS=0
+    volumes:
+      - jarvis-dados:/app/data
+    # TETO DE MEMÓRIA. A VPS é partilhada (n8n, Evolution, Postgres). Medido:
+    # o JARVIS em modo servidor, sem documentos, usa ~0,2 GB. Se passar do teto, é ELE que
+    # reinicia — não o n8n nem o Evolution.
+    deploy:
+      resources:
+        limits:
+          memory: 1000M
+    # SÓ na interface do Tailscale da VPS: a porta não fica aberta à
+    # internet. Troque 100.x.y.z pelo IP que `tailscale ip -4` mostrar na VPS.
+    ports:
+      - "${TAILSCALE_IP:-127.0.0.1}:8765:8765"
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: always
+    volumes:
+      - ollama-modelos:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 2500M          # qwen3:1.7b com contexto de 4096
+    # Sem portas publicadas: só o JARVIS, na rede interna do compose, fala
+    # com ele. Um Ollama aberto à internet é um modelo grátis para qualquer um.
+
+volumes:
+  jarvis-dados:
+  ollama-modelos:

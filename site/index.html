@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS — assistente de voz local para Windows, macOS e Linux</title>
+<meta name="description" content="Assistente de voz em português que corre no seu computador: documentos, WhatsApp, iPhone e controlo do PC. Windows, macOS e Linux.">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#07090d;--bg2:#0d1117;--card:#111823;--line:#1f2a37;--txt:#e6edf3;--dim:#8b98a8;--acc:#5eead4;--acc2:#38bdf8;--r:16px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header{position:sticky;top:0;z-index:5;background:rgba(7,9,13,.78);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:14px;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.14em}
+.logo img{width:28px;height:28px}
+nav{margin-left:auto;display:flex;gap:18px;font-size:14.5px}
+nav a{color:var(--dim);text-decoration:none}nav a:hover{color:var(--txt)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:12px;font-weight:650;text-decoration:none;border:1px solid var(--line);color:var(--txt);background:var(--card)}
+.btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04211d;border:0}
+.hero{padding:88px 0 56px;background:radial-gradient(900px 420px at 18% -10%,rgba(56,189,248,.16),transparent 60%),radial-gradient(700px 360px at 90% 0,rgba(94,234,212,.12),transparent 60%)}
+.hero h1{font-size:clamp(34px,5.4vw,58px);line-height:1.06;margin:0 0 18px;letter-spacing:-.02em}
+.hero h1 span{background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:19px;color:var(--dim);max-width:690px;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.os-pills{display:flex;gap:8px;margin-top:26px;flex-wrap:wrap}
+.pill{font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--dim)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+h2{font-size:30px;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card h3{margin:8px 0 6px;font-size:17.5px}.card p{margin:0;color:var(--dim);font-size:15px}
+.ico{font-size:24px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--dim);cursor:pointer;font:inherit;font-weight:600}
+.tab[aria-selected=true]{color:#04211d;background:var(--acc);border-color:var(--acc)}
+.panel{display:none}.panel.on{display:block}
+pre{margin:0;background:#05070a;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d1fae5;white-space:pre-wrap}
+.code{position:relative}
+.copy{position:absolute;top:10px;right:10px;padding:6px 12px;font:600 13px system-ui;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--txt);cursor:pointer}
+ol.steps{padding-left:22px;color:var(--dim)}ol.steps li{margin:6px 0}ol.steps b{color:var(--txt)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600}td.c,th.c{text-align:center}
+.ok{color:var(--acc)}.no{color:#64748b}
+.note{font-size:14px;color:var(--dim);margin-top:14px}
+footer{padding:36px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+@media (max-width:640px){nav{display:none}.hero{padding-top:56px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo"><img src="icon.svg" alt="">JARVIS</div>
+  <nav><a href="#o-que-faz">O que faz</a><a href="#instalar">Instalar</a><a href="#claude">Com o Claude</a><a href="#sistemas">Sistemas</a><a href="https://github.com/cria12/jarvis">GitHub</a></nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <h1>O seu assistente de voz,<br><span>no seu computador.</span></h1>
+  <p>O JARVIS ouve e fala português, responde pelos seus documentos e atende-o no WhatsApp e no iPhone. O modelo corre localmente com o Ollama: as suas perguntas e ficheiros não saem do PC.</p>
+  <div class="cta">
+    <a class="btn pri" href="#instalar">Instalar</a>
+    <a class="btn" href="#claude">Instalar com o Claude</a>
+    <a class="btn" href="https://github.com/cria12/jarvis">Ver no GitHub</a>
+  </div>
+  <div class="os-pills"><span class="pill">Windows 10/11</span><span class="pill">macOS</span><span class="pill">Linux</span><span class="pill">Código aberto · MIT</span></div>
+</div></div>
+
+<section id="o-que-faz"><div class="wrap">
+  <h2>O que faz</h2>
+  <p class="sub">Tudo local por omissão; as integrações ligam-se só se quiser.</p>
+  <div class="grid">
+    <div class="card"><div class="ico">🎙️</div><h3>Voz em português</h3><p>Whisper para ouvir, Piper para falar e deteção de fala. Acorda pelo nome e responde em segundos.</p></div>
+    <div class="card"><div class="ico">📚</div><h3>Os seus documentos</h3><p>PDF, Word, Excel, PowerPoint, EPUB… indexados no seu PC e citados nas respostas.</p></div>
+    <div class="card"><div class="ico">💬</div><h3>WhatsApp</h3><p>Pergunte por escrito ou por áudio. Com o PC desligado, um servidor responde e o PC sincroniza depois.</p></div>
+    <div class="card"><div class="ico">📱</div><h3>iPhone e Siri</h3><p>Atalhos para falar com o JARVIS de qualquer sítio, com o mesmo histórico.</p></div>
+    <div class="card"><div class="ico">🖱️</div><h3>Controlar o PC</h3><p>Volume, música e janelas por voz. Clica, escreve e corre comandos (Computer Use), com travas de segurança.</p></div>
+    <div class="card"><div class="ico">🛠️</div><h3>Projetos com o Claude</h3><p>"Cria um projeto: …" e o Claude Code monta a estrutura completa; o JARVIS corre os testes e diz onde ficou.</p></div>
+  </div>
+</div></section>
+
+<section id="instalar"><div class="wrap">
+  <h2>Instalar</h2>
+  <p class="sub">Precisa do Python 3.10–3.13 e de ~10 GB livres. O instalador trata do resto e pergunta antes de instalar programas.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-os="win">Windows</button>
+    <button class="tab" role="tab" data-os="mac">macOS</button>
+    <button class="tab" role="tab" data-os="lin">Linux</button>
+  </div>
+  <div class="panel" id="p-win"><div class="code"><button class="copy">Copiar</button><pre>git clone https://github.com/cria12/jarvis.git
+cd jarvis
+powershell -ExecutionPolicy Bypass -File .\instalar.ps1
+iniciar_jarvis.bat</pre></div>
+    <p class="note">Sem git: no GitHub, <b>Code → Download ZIP</b>, descompacte e clique com o botão direito em <code>instalar.ps1</code> → <i>Executar com o PowerShell</i>.</p></div>
+  <div class="panel" id="p-mac"><div class="code"><button class="copy">Copiar</button><pre>git clone https://github.com/cria12/jarvis.git
+cd jarvis
+./instalar.sh
+./iniciar.sh</pre></div>
+    <p class="note">Usa o Homebrew para o PortAudio, o Tesseract e o Ollama. Dê permissão de microfone ao Terminal (Definições → Privacidade).</p></div>
+  <div class="panel" id="p-lin"><div class="code"><button class="copy">Copiar</button><pre>git clone https://github.com/cria12/jarvis.git
+cd jarvis
+./instalar.sh
+./iniciar.sh</pre></div>
+    <p class="note">Ubuntu/Debian (apt), Fedora (dnf) e Arch (pacman). Com placa NVIDIA, instala também o CUDA para a voz na GPU.</p></div>
+  <p class="note">Depois abra <b>http://127.0.0.1:8765</b>. Se algo faltar, <code>python jarvis.py doutor</code> diz o quê.</p>
+</div></section>
+
+<section id="claude"><div class="wrap">
+  <h2>Instalar com o Claude</h2>
+  <p class="sub">A forma mais simples: o Claude Code instala, configura e testa consigo, um passo de cada vez.</p>
+  <ol class="steps">
+    <li><b>Instale o Claude Code</b>: macOS/Linux <code>curl -fsSL https://claude.ai/install.sh | bash</code> · Windows <code>irm https://claude.ai/install.ps1 | iex</code></li>
+    <li><b>Descarregue o JARVIS</b> (git clone ou ZIP, como acima) e abra um terminal nessa pasta.</li>
+    <li>Escreva <b><code>claude</code></b> e <b>cole o texto abaixo</b>.</li>
+  </ol>
+  <div class="code"><button class="copy">Copiar</button><pre id="prompt">Quero instalar e configurar o JARVIS neste computador. Lê primeiro o CLAUDE.md
+e segue as regras dele, sobretudo a dos segredos: nunca me peças chaves no chat
+nem as mostres; diz-me em que ficheiro as escrevo e eu escrevo-as.
+
+Faz por esta ordem, um passo de cada vez, e diz-me no fim de cada passo o que
+ficou feito:
+
+1. Descobre o sistema (Windows, macOS ou Linux), o processador, a memória e se
+   há placa NVIDIA. Diz-me o que encontraste.
+2. Corre o instalador: ./instalar.sh no macOS/Linux, ou
+   powershell -ExecutionPolicy Bypass -File .\instalar.ps1 no Windows.
+   Antes de qualquer sudo/brew/winget, diz-me o que vai ser instalado.
+3. Escolhe o modelo do Ollama pela memória que tenho (config.yaml → llm.model):
+   - 8 GB ou menos: qwen3:1.7b   - 16 GB: qwen3:4b   - 32 GB ou GPU ≥ 8 GB: qwen3:8b
+   Atualiza também llm.modelo_reserva e descarrega-o com &quot;ollama pull&quot;.
+4. Pergunta-me o meu nome, a minha cidade e o idioma da voz, e põe-nos no
+   config.yaml (o tempo usa a cidade; a latitude/longitude podes procurar).
+5. Pergunta-me se quero ligar alguma destas extras e, só para as que eu disser,
+   segue o guia respetivo em docs/ (sem me pedir chaves no chat):
+   - responder no WhatsApp (Evolution API)       -&gt; docs/VPS.md
+   - usar pelo iPhone / Siri                      -&gt; docs/IPHONE.md
+   - controlar o PC pelo telemóvel                -&gt; remoto/pcct/LEIA-ME.md
+   - Computer Use (clicar/escrever por comando)   -&gt; docs/COMPUTER_USE.md
+6. Corre o diagnóstico (python jarvis.py doutor) e resolve o que estiver mal.
+7. Arranca o JARVIS (./iniciar.sh, ou iniciar_jarvis.bat no Windows), abre
+   http://127.0.0.1:8765 e faz um teste: escreve &quot;que horas são?&quot; no painel.
+8. Mostra-me como pôr os meus documentos em data/documents e indexá-los, e
+   explica-me as 5 coisas mais úteis que posso pedir ao JARVIS.
+
+No fim, faz-me um resumo curto: o que ficou instalado, onde está a
+configuração, e o que não ficou a funcionar (se houver), com o porquê.</pre></div>
+  <p class="note">O Claude nunca lhe pede chaves no chat: diz-lhe em que ficheiro as escreve (o <code>.env</code>, fora do git).</p>
+</div></section>
+
+<section id="sistemas"><div class="wrap">
+  <h2>Windows, macOS e Linux</h2>
+  <p class="sub">O mesmo JARVIS nos três; as ações no ecrã dependem do que cada sistema permite.</p>
+  <table>
+    <tr><th></th><th class="c">Windows</th><th class="c">Linux (X11)</th><th class="c">macOS</th></tr>
+    <tr><td>Voz, documentos, painel</td><td class="c ok">✔</td><td class="c ok">✔</td><td class="c ok">✔</td></tr>
+    <tr><td>WhatsApp, iPhone / Siri</td><td class="c ok">✔</td><td class="c ok">✔</td><td class="c ok">✔</td></tr>
+    <tr><td>Ações no ecrã / Computer Use</td><td class="c ok">✔</td><td class="c ok">✔</td><td class="c no">—</td></tr>
+    <tr><td>Controlo pelo telemóvel</td><td class="c no">—</td><td class="c ok">✔</td><td class="c no">—</td></tr>
+    <tr><td>Instalador + testes automáticos</td><td class="c ok">✔</td><td class="c ok">✔</td><td class="c ok">✔</td></tr>
+  </table>
+  <p class="note">A cada alteração, o GitHub corre o instalador e os ~3000 testes nos três sistemas.</p>
+</div></section>
+
+<section id="privacidade"><div class="wrap">
+  <h2>Privacidade</h2>
+  <div class="grid">
+    <div class="card"><h3>Local</h3><p>O modelo (Ollama), a voz e os documentos ficam no seu PC. Só a pesquisa na web sai, e desliga-se numa linha.</p></div>
+    <div class="card"><h3>Sem chaves no código</h3><p>A sua configuração (<code>config.yaml</code>), os segredos (<code>.env</code>) e os dados (<code>data/</code>) estão fora do git.</p></div>
+    <div class="card"><h3>Travas</h3><p>O JARVIS nunca clica em "comprar" ou "pagar" e recusa comandos como <code>sudo</code> ou apagar a pasta pessoal.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">JARVIS · código aberto (MIT) · <a href="https://github.com/cria12/jarvis">github.com/cria12/jarvis</a></div></footer>
+
+<script>
+const tabs = document.querySelectorAll(".tab");
+function escolher(os) {
+  tabs.forEach(t => t.setAttribute("aria-selected", t.dataset.os === os));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + os));
+}
+tabs.forEach(t => t.onclick = () => escolher(t.dataset.os));
+const ua = navigator.userAgent;
+escolher(/Windows/.test(ua) ? "win" : /Mac/.test(ua) ? "mac" : "lin");
+document.querySelectorAll(".copy").forEach(b => b.onclick = async () => {
+  const txt = b.parentElement.querySelector("pre").innerText;
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(b.parentElement.querySelector("pre")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
+  b.textContent = "Copiado ✓"; setTimeout(() => b.textContent = "Copiar", 1600);
+});
+</script>
+</body>
+</html>

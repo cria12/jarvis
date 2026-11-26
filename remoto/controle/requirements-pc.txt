@@ -1,0 +1,5 @@
+# pc_sync_agent.py: tudo isto já está no .venv do JARVIS.
+websockets>=13
+faster-whisper==1.2.1
+av>=12
+numpy

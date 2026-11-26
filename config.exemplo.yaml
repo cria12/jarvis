@@ -1,0 +1,413 @@
+# ============================================================================
+# JARVIS Local — fonte única de verdade da configuração
+# Nenhum módulo deve conter caminhos, nomes de modelo ou limiares hardcoded.
+# ============================================================================
+
+paths:
+  documents: data/documents      # seus arquivos-fonte
+  vectordb:  data/vectordb       # índice LanceDB
+  models:    data/models         # modelos ONNX/Whisper/Piper baixados
+  database:  data/jarvis.db      # memória de conversa + hashes de arquivos
+
+llm:
+  provider: ollama
+  host: http://127.0.0.1:11434
+  model: qwen3:8b               # ~5,2 GB em VRAM
+  # 6144 e não 8192 (medido a 27/10): com 8192 a VRAM de 8 GB enchia (Whisper +
+  # modelo + as apps abertas) e o modelo gerava a 40-49 tokens/s; com 6144, a
+  # 70. Os prompts reais têm ~1.800 tokens (decisão com ferramentas + histórico).
+  num_ctx: 6144                 # janela de contexto (KV cache dimensionado p/ isto)
+  temperature: 0.3              # baixa: RAG exige fidelidade, não criatividade
+  think: false                  # DESLIGA o modo raciocínio do Qwen3 (mata a latência)
+  keep_alive: -1                # mantém o modelo residente: evita cold start de 4 s
+  # Usado quando `model` não está baixado nesta máquina. Ficar mudo porque
+  # alguém esqueceu o `ollama pull` é a pior resposta possível para uma voz.
+  modelo_reserva: qwen3:8b
+  # Modelos de raciocínio (deepseek-r1, qwq) escrevem o pensamento em
+  # <think>...</think>. Ele NUNCA vira áudio; ligue isto para vê-lo no painel.
+  debug_pensamento: false
+  #
+  # TROCAR DE MODELO sem editar este arquivo:
+  #   OLLAMA_MODEL=deepseek-r1:7b   (no .env ou no ambiente)
+  # Precedência: ambiente > .env > este arquivo. Veja .env.exemplo.
+
+embeddings:
+  model: intfloat/multilingual-e5-large   # 1024 dims, ~100 idiomas, forte em PT-BR
+  dim: 1024
+  device: cpu                   # a GPU é território exclusivo do LLM
+  batch_size: 32
+  # e5 EXIGE prefixos; fastembed NÃO os injeta — o adapter faz isso.
+  query_prefix: "query: "
+  passage_prefix: "passage: "
+
+reranker:
+  model: jinaai/jina-reranker-v2-base-multilingual
+  device: cpu
+  enabled: true
+
+retrieval:
+  chunk_tokens: 400             # abaixo do teto de 512 do e5, com folga p/ o prefixo
+  chunk_overlap_ratio: 0.15
+  top_k_vector: 20              # candidatos da busca densa
+  top_k_fts: 20                 # candidatos da busca lexical
+  # AJUSTADO PARA VOZ: cada chunk de 400 tokens custa ~160 ms de TTFT
+  # (prompt eval medido em ~2.500 tok/s). 3 chunks = ~1.000 tokens = ~400 ms.
+  # Com 5 chunks o TTFT medido foi 1,28 s — inviável para conversa falada.
+  top_n_rerank: 3
+  # PORTÃO DE CONFIANÇA — CALIBRADO com o acervo real do usuário (05/09/2026).
+  # Medição dos scores do reranker contra o doc.txt indexado:
+  #
+  #   perguntas SOBRE o acervo ....... +0,57 a +1,23
+  #   perguntas sobre o mundo ........ -1,86 a -3,58
+  #
+  # O limiar fica no meio da faixa vazia, um pouco para o lado rígido: errar
+  # para "não é dos seus arquivos" manda a pergunta para a web, o que é
+  # recuperável; errar para "é dos seus arquivos" faz o assistente citar um
+  # documento que não responde nada — foi assim que ele disse "segundo o
+  # contexto fornecido" sobre a Copa do Mundo de 2026.
+  min_rerank_score: -0.5
+  # O que fazer quando a busca não encontra nada relevante:
+  #   true  -> o JARVIS CONVERSA normalmente, com conhecimento próprio. Usa um
+  #            prompt separado que o proíbe de dizer que a informação veio dos
+  #            seus arquivos, e o painel marca a resposta como "conversa".
+  #   false -> modo estrito: responde só "não encontrei isso nos seus
+  #            documentos", sem nem chamar o LLM.
+  responder_sem_contexto: true
+
+audio:
+  sample_rate: 16000            # exigido pelo Silero VAD e pelo Whisper
+  # DISPOSITIVO DE ENTRADA POR NOME, não por índice nem pelo padrão do sistema.
+  # Em 05/09/2026 o Windows trocou sozinho o microfone padrão para a "Entrada
+  # de linha" da Realtek (sem nada plugado). O PortAudio levava 40 s para
+  # falhar e o assistente não subia. Fixar pelo nome resolve, e ainda sobrevive
+  # à renumeração dos dispositivos entre reinicializações.
+  # Deixe vazio ("") para voltar a usar o padrão do sistema.
+  input_device: "jarvis_mic"
+  output_device: ""             # vazio = saída padrão do sistema
+  # --- STT ---
+  # MEDIDO: medium na GPU custa 173 ms contra 117 ms do small — 56 ms a mais
+  # por uma precisão bem superior em português. Na CPU a conta se inverte
+  # (medium ~4 s), por isso há um modelo diferente para cada dispositivo.
+  # NUNCA use distil-*: são somente inglês.
+  stt_model: medium             # usado quando o STT roda na GPU
+  stt_model_cpu: small          # usado no fallback para CPU
+  # MEDIDO nesta máquina: small na GPU = 127 ms; na CPU = 1.400 ms.
+  # A GPU deixou de ser exclusiva do LLM por causa desses 11x. O Whisper ocupa
+  # ~0,6 GB, deixando LLM + STT em ~7,6 GB dos 8,1 GB — folga apertada, por
+  # isso "auto" cai sozinho para CPU se a VRAM acabar.
+  stt_device: auto              # auto | cuda | cpu
+  stt_compute_type: int8        # usado só na CPU; na GPU é float16
+  stt_cpu_threads: 8            # medido: 8 threads > 4 e > 12 neste i5
+  stt_language: pt
+  stt_beam_size: 1              # beam=5 dobra a latência sem ganho perceptível
+  # ANTI-ALUCINAÇÃO: observado ao vivo — ruído de fundo virou "Não se preocupe!"
+  # e o assistente respondeu a algo que ninguém falou. O Whisper nunca devolve
+  # vazio; estes dois limiares (mais a lista de frases-fantasma no código) são
+  # o que transforma ruído em silêncio.
+  stt_no_speech_threshold: 0.6
+  stt_min_logprob: -1.0
+  # --- TTS ---
+  # MOTOR DE VOZ.
+  #   piper     -> ONNX local, ~100 ms por frase. O padrão.
+  #   voicebox  -> a API do Voicebox (voicebox.sh), com a voz que você criar
+  #                lá. Cada frase paga a geração inteira: Kokoro na CPU são
+  #                centenas de ms; Qwen3-TTS são segundos e disputa a VRAM
+  #                com o Ollama. Se o app não estiver aberto, cai para o Piper.
+  tts_engine: piper
+  voicebox_url: http://127.0.0.1:17493
+  voicebox_profile: ""          # nome do perfil criado no Voicebox; vazio = o primeiro
+  voicebox_language: pt
+  voicebox_engine: ""           # vazio = motor padrão do perfil; ex: kokoro
+  voicebox_timeout_s: 30
+  tts_voice: pt_BR-faber-medium
+  tts_length_scale: 1.0         # <1 acelera a fala, >1 desacelera
+  # --- VAD / turnos de fala ---
+  vad_threshold: 0.5            # probabilidade acima da qual o quadro é fala
+  vad_speech_ms: 160            # fala contínua mínima para abrir um turno
+  vad_silence_ms: 500           # silêncio que fecha o turno e dispara o STT
+  vad_preroll_ms: 320           # áudio guardado ANTES do gatilho (não corta a 1ª sílaba)
+  max_utterance_s: 30           # trava de segurança contra ruído contínuo
+  min_utterance_ms: 350         # descarta cliques e tosses
+  # --- Barge-in ---
+  barge_in: true                # falar por cima do assistente o interrompe
+  barge_in_speech_ms: 320       # exige fala mais longa que o VAD normal:
+                                # evita que um "uhum" corte a resposta
+  barge_in_margem_db: 8         # a falar, só o interrompe uma voz 8 dB acima do
+                                # eco dele nas colunas (28/10: calava-se sozinho)
+  # --- Seguimento ---
+  # Depois de responder, durante N segundos a próxima fala é para o JARVIS
+  # sem dizer "Jarvis" (a pílula fica "a ouvir"). 0 desliga.
+  janela_seguimento_s: 8
+  # true = com o microfone aberto, só responde ao que tiver o nome ("Jarvis,
+  # …"), à tecla de falar e à janela de seguimento. false = responde a tudo.
+  exigir_nome: true
+  # true = o microfone já arranca a ouvir (palmas e "Jarvis" logo após
+  # ligar o PC); false = arranca em MUDO até carregar no botão.
+  microfone_ao_arrancar: true
+
+# ============================================================================
+# FERRAMENTAS — busca na web e abertura de programas
+#
+# ATENÇÃO À SOBERANIA DE DADOS: com `web.habilitada: true`, as CONSULTAS saem
+# da sua máquina para o DuckDuckGo. Não há chave de API nem serviço pago, e
+# nenhum documento seu é enviado — apenas os termos de busca. Todo o resto do
+# assistente (LLM, embeddings, transcrição, voz) continua 100% local.
+# Coloque `false` para voltar ao modo estritamente offline.
+# ============================================================================
+ferramentas:
+  habilitadas: true
+
+  # Navegador usado para abrir sites e a página de resultados da busca.
+  #   auto     -> detecta o instalado (Chrome primeiro, depois Edge/Firefox/Brave)
+  #   chrome   -> força o Chrome
+  #   sistema  -> usa o navegador padrão do Windows
+  #   caminho  -> C:\caminho\para\navegador.exe
+  # Detectado nesta máquina: Chrome em Program Files.
+  navegador: auto
+
+  web:
+    habilitada: true
+    resultados: 5             # mais que isso incha o prompt e atrasa a fala
+    regiao: br-pt
+    timeout_s: 12              # prazo TOTAL da busca, somando os motores
+    max_chars_contexto: 1400  # ~350 tokens ≈ 140 ms de TTFT
+    # Abre a busca no navegador ALÉM de falar o resumo, para você ver as
+    # páginas com seus próprios olhos em vez de confiar só no resumo.
+    abrir_no_navegador: true
+    url_busca: "https://www.google.com/search?q={consulta}"
+
+  # LISTA DE PERMITIDOS. O modelo só consegue abrir o que está aqui: ele diz um
+  # NOME, e o nome é resolvido contra esta tabela. Nunca executa comando livre.
+  # Acrescente os seus programas no formato  nome falado: executável
+  apps:
+    habilitada: true
+    permitidos:
+      # Vazio = usa o navegador resolvido acima (Chrome, nesta máquina).
+      navegador: ""
+      chrome: ""
+      google chrome: ""
+      bloco de notas: notepad.exe
+      calculadora: calc.exe
+      explorador de arquivos: explorer.exe
+      paint: mspaint.exe
+      gerenciador de tarefas: taskmgr.exe
+      configurações: "ms-settings:"
+      prompt de comando: cmd.exe
+
+  # COMANDOS NOMEADOS. Catálogo fechado: só roda o que está escrito aqui.
+  #
+  # Duas travas, e as duas importam:
+  #   1. `comando` é uma LISTA de argumentos, não uma linha de shell. Assim o
+  #      Windows não interpreta &, |, > nem variáveis — roda exatamente isto.
+  #   2. Exige nível de EDIÇÃO. No Modo PC Seguro (o padrão) o JARVIS recusa
+  #      e explica; diga "Jarvis, liberar edição" e confirme para habilitar.
+  #
+  # Você chama por voz: "roda o status do ollama", "executa o backup".
+  comandos:
+    habilitados: true
+    lista:
+      - nome: "status do ollama"
+        descricao: "lista os modelos que o Ollama tem instalados"
+        comando: ["ollama", "list"]
+      - nome: "espaço em disco"
+        descricao: "quanto resta em cada unidade"
+        comando: ["powershell", "-NoProfile", "-Command",
+                  "Get-PSDrive -PSProvider FileSystem | Select-Object Name,@{n='LivreGB';e={[int]($_.Free/1GB)}} | Format-Table -AutoSize"]
+      - nome: "indexar documentos"
+        descricao: "reindexa a pasta data/documents no banco vetorial"
+        comando: ["python", "jarvis.py", "indexar"]
+        timeout_s: 900
+
+  # Organização de janelas dentro do monitor. Não altera nem apaga dado
+  # nenhum e é reversível, por isso funciona já no modo somente leitura.
+  janelas:
+    habilitada: true
+    limite: 6                 # mais que isso vira confete na tela
+    layout_padrao: auto       # auto | lado_a_lado | tres_colunas | grade | principal_lateral
+
+  # O catálogo (data/catalogo.db) substitui a lista abaixo, que vira só o
+  # plano B. Ele é semeado com as suas IAs e descobre os apps instalados.
+  catalogo:
+    descobrir_no_boot: true
+    confirmar_por_padrao: true
+
+  # Sites abertos por nome falado. Acrescente os seus à vontade.
+  sites:
+    youtube: https://www.youtube.com
+    google: https://www.google.com
+    gmail: https://mail.google.com
+    drive: https://drive.google.com
+    whatsapp: https://web.whatsapp.com
+    github: https://github.com
+    maps: https://maps.google.com
+
+# ============================================================================
+# MODO PC SEGURO — o assistente nasce sem poder alterar nada
+#
+# leitura (padrão) : lê, busca, explica, abre programas, organiza janelas
+# edicao           : cria/altera arquivos e roda comandos do catálogo
+# admin            : ações destrutivas; nunca concedido automaticamente
+#
+# Diga "Jarvis, liberar edição" para subir de nível — ele pede confirmação
+# falada e volta sozinho para leitura quando o tempo acabar.
+# ============================================================================
+# ============================================================================
+# MODO AULA — "Jarvis, modo aula" / "Jarvis, sair do modo aula"
+#
+# Enquanto ativo ele NÃO FALA (a voz entraria na sua gravação) e transforma o
+# que você diz em sugestões na fila do painel. Você aprova com um clique.
+# Trocar `automatico` para true faz ele abrir sozinho, sem perguntar.
+# ============================================================================
+# MENSAGENS POR VOZ — "Jarvis, mensagem para o Tiago", depois o texto, depois
+# "sim". Envia pelo WhatsApp do PC (ecrã desbloqueado). Contactos em
+# data/contatos.json: `jarvis contatos importar ficheiro.vcf` (do iPhone) ou
+# por voz: "guarda o contacto Tiago, 912 345 678".
+mensagens:
+  habilitadas: true
+  codigo_pais: "351"         # para números ditos sem indicativo
+  confirmar: true            # lê a mensagem corrigida e espera "sim"
+
+aula:
+  automatico: true           # Opção A: abre automaticamente
+  cooldown_min: 30           # timer independente por ferramenta
+  max_sugestoes: 20
+
+# AGENTE DE CÓDIGO — "Jarvis, preciso de uma landing page para um café chamado
+# Ember" → "Confirma?" → "sim": o Claude Code CLI constrói em segundo plano, em
+# data/projetos/<nome>, e o aviso chega ao WhatsApp. "Corrige o bug" faz o
+# mesmo ao ficheiro aberto no editor, com cópia de segurança ("desfaz" repõe).
+agente_codigo:
+  habilitado: true
+  prazo_min: 20              # depois disto o agente é parado
+  nome_dono: "Tiago"
+
+seguranca:
+  nivel_inicial: leitura
+  duracao_elevacao_min: 15
+  janela_confirmacao_s: 60
+
+# RESUMO DO DIA — "Jarvis, resumo do dia", ou agendado ("todo dia às 8 faça o
+# resumo do dia"). Nenhuma fonte pede conta ou chave:
+#   tempo     Open-Meteo, público; só o nome da cidade sai daqui
+#   noticias  os RSS que você listar
+#   agenda    um .ics exportado do seu calendário, ou um .txt "14:00 dentista"
+# Fonte fora do ar vira uma frase de aviso; as outras seguem.
+resumo:
+  secoes: [data, tempo, agenda, jarvis, noticias]
+  cidade: "Aveiro"     # troque pela sua; vazio pula o tempo
+  latitude: 40.6405            # Aveiro (evita a geocodificação,
+  longitude: -8.6538           # que confundia com outras "Aveiro")
+  agenda: ""                   # ex: data/agenda.txt
+  manchetes_por_feed: 2
+  feeds:
+    - nome: G1
+      url: https://g1.globo.com/rss/g1/
+    - nome: Tecnoblog
+      url: https://tecnoblog.net/feed/
+
+# DUAS PALMAS = CHEGADA. Duas palmas rápidas (150-700 ms) com o microfone à
+# escuta: "Bem-vindo, Tiago.", hora + tempo + lembretes de hoje, e o perfil
+# abaixo com as apps dele. Analisa o mesmo áudio do loop de voz (sem segundo
+# microfone); com o microfone mudo, falando, ditando ou em aula não ouve.
+palmas:
+  habilitado: true
+  # 0 = só palmas muito fortes; 1 = palmas fracas também. Não passa o ritmo
+  # (duas, sozinhas, sem fala por perto) — é ele que trava os disparos falsos.
+  # Dispara sem querer? desça para 0.3. Não ouve as suas palmas? suba para 0.7.
+  sensibilidade: 0.5
+  bloqueio_s: 30               # depois de disparar, ignora palmas este tempo
+  rotina:
+    perfil: trabalho           # vazio = não troca de perfil
+    apps: []                   # vazio = as do perfil (Spotify, Chrome, Cursor|Visual Studio Code)
+    resumo: true
+    nome: ""                   # vazio = o nome da memória ("O usuário se chama Tiago")
+
+# CARREGAR-PARA-FALAR. Segure Ctrl Direito e fale = COMANDO (sem dizer
+# "Jarvis"); segure Alt Direito e fale = DITADO, colado na janela em foco ao
+# largar. Um toque curto (< minimo_ms) não faz nada, e a tecla com outra
+# (Ctrl+C, AltGr+2 para o @) continua a ser só um atalho do teclado. Teclas:
+# ctrl_direito, ctrl_esquerdo, alt_direito, alt_esquerdo, shift_direito,
+# win_direito, menu, scroll_lock, pause, f13…f24 ("" desliga o modo).
+atalhos:
+  habilitados: true
+  comando: ctrl_direito
+  ditado: alt_direito
+  minimo_ms: 250
+  som: true
+  # exato  = o texto como o Whisper o ouviu
+  # limpo  = sem "hum"/"é…", com "vírgula", "nova linha", "tópico", "apaga
+  #          isso", correções ("às 5, na verdade, às 6"), maiúsculas e ponto
+  # polido = o limpo + o modelo local a acertar pontuação e acentos; se ele
+  #          falhar, demorar (prazo_modelo_s) ou mexer num email/URL/número,
+  #          fica o limpo. Vale também para o "Jarvis, modo ditado".
+  nivel: limpo
+  prazo_modelo_s: 4
+  # O que o Whisper ouve mal -> como se escreve. Dados pessoais (email,
+  # morada) ponha-os em data/ditado.yaml (fora do git), com as mesmas chaves
+  # "dicionario:" e "snippets:".
+  dicionario:
+    jarvis: JARVIS
+  # "insere o meu email" (ou só "o meu email", dito sozinho) -> o texto.
+  snippets: {}
+  # Estilo por janela (processo sem .exe, ou palavra do título com 5+ letras):
+  # casual = sem ponto final em mensagens curtas; codigo = sem maiúscula nem
+  # ponto automáticos. Comentado = os de fábrica (WhatsApp/Discord/Telegram,
+  # Outlook/Word/Gmail, VS Code/Cursor).
+  # estilos:
+  #   casual: [whatsapp, discord, telegram]
+  #   formal: [outlook, olk, winword, gmail]
+  #   codigo: [code, cursor]
+
+memory:
+  max_turns: 6                  # turnos de histórico enviados na reescrita de query
+
+# HISTÓRICO DE CONVERSA (core/historico.py). A retenção apaga só as conversas
+# e os resumos delas, nunca os fatos da memória ("lembra-te que…"). Cada
+# sessão terminada (sem falar há resumo_apos_min) ganha um resumo curto do
+# modelo local; se ele falhar, fica "N turnos sobre: tópicos". Pergunte
+# "o que falámos hoje?" ou "resume a conversa de ontem". Mudável também em
+# /definicoes no painel (grava em data/definicoes.yaml, por cima deste ficheiro).
+historico:
+  retencao_dias: 0             # 0 = para sempre
+  resumos: true
+  resumo_apos_min: 30
+
+# PÍLULA — dois olhos numa pílula no topo do ecrã do PC: mostram o que o
+# JARVIS ouviu ("Que horas são?"), quando pensa, a frase que está a dizer, um
+# cartão quando toca um lembrete, e viram corações a um "obrigado". Clique: abre o painel. Clique direito: esconder
+# 1 h, mudo, sair. É um processo à parte (python -m interfaces.pilula), que o
+# servidor lança e termina; não mexe em áudio. Na VPS (sem áudio) não nasce.
+# Para a ver sem o servidor: python -m interfaces.pilula --demo
+pilula:
+  habilitada: true
+  cor_pilula: "#000000"
+  cor_olhos: "#FFFFFF"
+  posicao: topo                # topo | topo_esquerda | topo_direita | baixo
+  opacidade: 0.96              # 0.3 a 1.0
+  atravessar_cliques: true     # em repouso, clique de passagem atravessa-a
+  esconder_em_ecra_inteiro: false  # true = some em jogo/vídeo/apresentação e volta depois
+  sempre_na_frente: true       # reafirma o "por cima" de 0,5 em 0,5 s (vídeo/jogo não a tapa)
+  musica: true                 # música de qualquer leitor: espreita, ⏮⏯⏭ ao pousar o rato
+  acessorio: ""                # "" | oculos | oculos_sol | auscultadores | laco
+  acessorio_musica: auscultadores   # com música a tocar põe-nos sozinha ("" desliga)
+  visuais_da_epoca: true       # gorro em dez, abóbora a 31/10, confettis no ano novo
+  aniversario: ""              # "MM-DD": confettis nesse dia (vazio = sem)
+  enfeite: gorro               # fixo por cima do calendário: "" | gorro | abobora | confettis
+
+# PILOTO AUTOMÁTICO (piloto/, 27/10). "Jarvis, modo jogo" → aviso → "sim":
+# o JARVIS conduz sozinho pela imagem do ecrã, só com o Roblox à frente.
+# "para" / "eu conduzo" larga tudo; F8 pausa. Valores afinados num vídeo do
+# How To Drift à noite. Para ver o que ele vê: python -m piloto.main --calibrar
+# (3 s para pôr o jogo à frente) → data/piloto/calibracao.png. Enquanto
+# conduz, as últimas 10 análises ficam em data/piloto/ultimo_*.png.
+piloto:
+  cor_estrada: auto            # auto = lida do chão ao lado do carro (dia/noite/outro mapa); noite = cores fixas
+  carro: [0.38, 0.41, 0.60, 0.80]   # retângulo do carro (x0, y0, x1, y1 da janela)
+  fuga: 0.38                   # altura onde as bermas se encontram
+  sensibilidade_curva: 1.6     # vira pouco nas curvas? suba. Zigue-zague? desça
+  amortecimento: 0.6
+  velocidade: 0.65             # acelerador numa reta (0-1); 0,85 batia em tudo (27/10)
+  drift: true
+  drift_curva: 0.45            # curva acima disto = travão de mão + volante todo
+  teclas: {acelerar: w, travar: s, esquerda: a, direita: d, travao_mao: espaco}
+  limite_min: 15               # desliga-se sozinho ao fim disto

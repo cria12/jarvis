@@ -1,0 +1,41 @@
+# Corre o INSTALADOR e os testes nos três sistemas, a cada push.
+name: testes
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: ./instalar.sh --sim --sem-ollama
+      - name: Instalar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./instalar.ps1 -Sim -SemOllama
+
+      - name: Testes (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider
+      - name: Testes (Windows)
+        if: runner.os == 'Windows'
+        run: .venv\Scripts\python.exe -m pytest -q -p no:cacheprovider
+
+      - name: Nenhum segredo nem ficheiro pessoal no repositório
+        shell: bash
+        run: |
+          ! git ls-files | grep -E '^(config\.yaml|\.env|data/.+)$' | grep -v '^data/documents/.gitkeep$'

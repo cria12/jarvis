@@ -1,0 +1,4 @@
+# CUDA para o Whisper na GPU (Windows e Linux com placa NVIDIA; não existe para Mac).
+# Sem isto o CTranslate2 usa a CPU, mais devagar mas igual.
+nvidia-cublas-cu12         # CUDA p/ o Whisper na GPU: 173 ms vs 1.400 ms na CPU.
+nvidia-cudnn-cu12          # Sem estes, o CTranslate2 cai para CPU automaticamente.

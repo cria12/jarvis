@@ -1,0 +1,8 @@
+# Ficheiros que correm no Linux (VPS) vão sempre com fim de linha LF: editados
+# no Windows ganhariam CRLF, e um "\r" no fim de uma linha de shell ou de um
+# Dockerfile dá erros que não mostram o caractere culpado.
+* text=auto
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf

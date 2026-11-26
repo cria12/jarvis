@@ -1,0 +1,94 @@
+# Gerado de requirements.txt: comum a Windows, macOS e Linux.
+# Com placa NVIDIA (Windows/Linux): pip install -r requirements-gpu.txt
+
+# ============================================================================
+# JARVIS Local — dependências fixadas
+# Verificadas em 2026-09-04 contra Python 3.10.11 / Windows 11 / RTX 5060
+#
+# REGRA DE OURO: nenhum pacote nesta lista arrasta PyTorch.
+# Todo o ML em CPU roda sobre ONNX Runtime ou CTranslate2, o que nos livra
+# do problema de builds CUDA para a arquitetura Blackwell (RTX 50xx).
+# ============================================================================
+
+# --- Núcleo: banco vetorial + embeddings/rerank em CPU -----------------------
+lancedb==0.38.0            # embarcado; busca vetorial + FTS nativo + híbrido RRF
+# pyarrow FIXADO em 18.1.0 — NÃO atualize sem testar nesta máquina.
+# O Smart App Control do Windows 11 (modo enforce) passou a bloquear as DLLs
+# nativas do pyarrow 25.0.1 com WinError 4551: arrow_dataset.dll, parquet.dll,
+# arrow_substrait.dll. Sem elas o LanceDB não importa e o assistente não sobe.
+# São binários não assinados; o bloqueio é por reputação, e versões mais
+# antigas já têm reputação estabelecida. Sintoma se voltar a acontecer:
+#   ImportError: pyarrow installation is not built with support for 'dataset'
+pyarrow==18.1.0
+fastembed==0.8.0           # embeddings e reranker via ONNX Runtime (sem torch)
+
+# --- LLM local ---------------------------------------------------------------
+ollama==0.6.2              # cliente Python oficial (streaming, think=False)
+
+# --- Ingestão de documentos --------------------------------------------------
+pymupdf==1.28.2            # PDFs: rápido e preserva layout/páginas
+python-docx==1.2.0         # .docx
+openpyxl==3.1.5            # .xlsx e .xlsm
+python-pptx==1.0.2         # .pptx — cada slide vira um bloco citável
+striprtf==0.0.33           # .rtf
+lxml==6.1.3                # .html/.htm/.xml e o interior dos .epub
+watchdog==6.0.0            # detecção de mudanças em pastas
+
+# --- Ferramentas: busca na web e abertura de programas -----------------------
+# ATENÇÃO: com a busca web ligada, as CONSULTAS saem da máquina (só os termos,
+# nunca seus documentos). Sem chave de API e sem serviço pago. Desligue em
+# config.yaml -> ferramentas.web.habilitada para voltar ao modo 100% offline.
+ddgs==9.16.0               # DuckDuckGo sem chave de API
+tiktoken==0.14.0           # contagem de tokens p/ chunking determinístico
+
+# --- Interfaces --------------------------------------------------------------
+typer==0.27.2              # CLI
+rich==15.0.0               # saída formatada no terminal
+fastapi==0.141.1           # API HTTP (etapa posterior)
+uvicorn==0.52.4            # servidor ASGI
+websockets==16.1.1         # OBRIGATÓRIO: uvicorn "puro" não fala WebSocket, e o
+                           # painel de voz inteiro depende dele. Instalamos só
+                           # esta lib em vez de uvicorn[standard], que traria
+                           # httptools/watchfiles sem uso aqui.
+
+# --- Configuração e contratos ------------------------------------------------
+pydantic==2.13.5           # validação dos modelos de dados (Chunk, Retrieved...)
+pyyaml==6.0.3              # leitura do config.yaml
+psutil==7.2.2              # telemetria de CPU/RAM no painel (a GPU vem do nvidia-smi)
+
+# --- Voz (ETAPA 3.4 — opcional, instale só quando chegar lá) -----------------
+faster-whisper==1.2.1      # STT via CTranslate2 (sem torch)
+piper-tts==1.7.0           # TTS via ONNX Runtime
+pysilero-vad==3.4.0        # VAD em streaming via ONNX (sem torch)
+sounddevice==0.5.6         # captura e reprodução de áudio
+
+# --- Ditado por voz (jarvis_ditado.py) ---------------------------------------
+# NENHUMA dependência nova. Ele reusa o faster-whisper, o pysilero-vad e o
+# sounddevice já listados acima, e digita com SendInput via ctypes (stdlib).
+#
+# Por que não pyautogui/pynput: o pyautogui digita por scancode e depende do
+# layout do teclado — "ç", "ã" e "õ" saem errados fora do ABNT. O SendInput
+# com KEYEVENTF_UNICODE manda o caractere, e funciona em qualquer layout.
+# Por que não SpeechRecognition/Vosk: o reconhecimento em português deste
+# projeto já está calibrado (GPU, VAD, filtro anti-alucinação); trocar por
+# outra biblioteca seria reencontrar as mesmas armadilhas.
+
+# --- Integrações exclusivas de Windows ---------------------------------------
+# comtypes (UI Automation) e winrt (controlos multimédia) foram omitidos neste
+# requirements de Linux. As funções correspondentes detetam a plataforma e
+# ficam indisponíveis sem bloquear o arranque do assistente.
+
+# --- Piloto automático (piloto/, 27/10) --------------------------------------
+# Captura do ecrã a ~50 fps. Python puro (ctypes): nada de OpenCV, cujas DLLs
+# nativas não assinadas são o tipo que o Smart App Control bloqueia (ver o
+# pyarrow acima). A visão faz-se em numpy. Só no PC.
+mss==10.2.0
+
+# --- Desenvolvimento ---------------------------------------------------------
+pytest==9.1.1
+
+# Transitivos relevantes (resolvidos automaticamente, anotados p/ referência):
+#   onnxruntime==1.23.2  numpy==2.2.6  pyarrow==25.0.1  tokenizers==0.23.2
+# Capa da música na pílula (adapters/media.py); já vinha como dependência
+# de outro pacote, agora declarado.
+Pillow==12.3.0
