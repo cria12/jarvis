@@ -33,7 +33,12 @@ psutil.cpu_percent(interval=None)
 
 
 def cpu() -> dict:
-    freq = psutil.cpu_freq()
+    # psutil.cpu_freq não existe (ou falha) em alguns sistemas, como os Macs
+    # com Apple Silicon: sem frequência, o painel mostra 0 em vez de cair.
+    try:
+        freq = psutil.cpu_freq() if hasattr(psutil, "cpu_freq") else None
+    except Exception:
+        freq = None
     return {
         "percent": psutil.cpu_percent(interval=None),
         "nucleos": psutil.cpu_count(logical=False) or 0,

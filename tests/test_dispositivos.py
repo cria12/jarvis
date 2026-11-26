@@ -178,9 +178,24 @@ def test_pin_errado_e_recusado(tv_falsa):
         confirmar_pareamento(tv_falsa, device_id, auth_key, ts, "0000")
 
 
-def test_wake_on_lan_recusa_mac_invalido():
-    assert acordar("nao-e-um-mac") is False
+def test_wake_on_lan_recusa_mac_invalido(monkeypatch):
+    """Sem rede de verdade: o macOS do CI não deixa mandar para 255.255.255.255."""
+    from adapters import tv_philips
+
+    enviados = []
+
+    class Sock:
+        def __init__(self, *a): pass
+        def setsockopt(self, *a): pass
+        def bind(self, *a): pass
+        def sendto(self, pacote, destino): enviados.append((len(pacote), destino))
+        def close(self): pass
+
+    monkeypatch.setattr(tv_philips, "_interface_para", lambda b: None)
+    monkeypatch.setattr(tv_philips.socket, "socket", Sock)
+    assert acordar("nao-e-um-mac") is False and not enviados
     assert acordar("AA:BB:CC:DD:EE:FF") is True
+    assert (102, ("255.255.255.255", 9)) in enviados
 
 
 # ---------------------------------------------------------------- vocabulário

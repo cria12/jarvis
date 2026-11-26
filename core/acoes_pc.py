@@ -296,6 +296,10 @@ def correr_testes(pasta: Path, prazo_s: float = PRAZO_TESTES_S) -> Optional[dict
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(str(x) for x in (pasta / "src", pasta) if x.is_dir())
     env.pop("PYTEST_ADDOPTS", None)
+    # Sem .pyc: o Claude corrige um ficheiro no mesmo segundo e, se o tamanho
+    # for igual ("a - b" -> "a + b"), o Python usava o bytecode antigo e os
+    # testes continuavam a falhar com o código já certo (CI, 26/11).
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                             "--no-header", "-o", "addopts="],

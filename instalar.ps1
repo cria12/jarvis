@@ -105,3 +105,5 @@ Write-Host "Instalado." -ForegroundColor Green
 Write-Host "   Arrancar:           iniciar_jarvis.bat   (painel em http://127.0.0.1:8765)"
 Write-Host "   Os seus documentos: data\documents\  e depois  .venv\Scripts\python.exe jarvis.py indexar"
 Write-Host "   Configurar o resto: CONFIGURAR_COM_CLAUDE.md"
+# O doutor pode avisar (sem Ollama, sem voz descarregada): a instalação acabou.
+exit 0

@@ -108,7 +108,10 @@ def test_microfone_de_recurso_avisa():
 
 
 def test_verificacao_nunca_toca_no_portaudio(monkeypatch):
-    import sounddevice as sd
+    try:
+        import sounddevice as sd
+    except Exception as exc:          # sem servidor de som (CI): PortAudioError ao importar
+        pytest.skip(f"sounddevice não importa aqui: {exc}")
 
     def proibido(*_a, **_k):
         raise AssertionError("a verificação abriu o PortAudio")

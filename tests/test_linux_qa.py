@@ -4,6 +4,7 @@ Temporizadores (R1/R2), pesquisa na web e documentos novos (A5/A6), apps do
 Windows traduzidas para .desktop (A1/A4), infinitivos no controlo do PC
 (A7/A8/M2/M3), tema do Xfce, e o ditado (D2/D3).
 """
+import sys
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,7 @@ def _desktop(pasta: Path, ident: str, nome: str, exe: str = "/bin/true") -> None
         f"[Desktop Entry]\nType=Application\nName={nome}\nExec={exe} %U\n", encoding="utf-8")
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="ficheiros .desktop são do Linux")
 def test_apps_do_windows_viram_desktop(tmp_path):
     _desktop(tmp_path, "code", "Visual Studio Code")
     _desktop(tmp_path, "thunar", "Thunar")
